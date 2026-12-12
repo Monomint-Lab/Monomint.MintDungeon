@@ -1,4 +1,4 @@
-/* Mint Dungeon — core rules (v1.1.0)
+/* Mint Dungeon — core rules (v1.2.0)
    ---------------------------------------------------------------------------
    Pure game logic: no DOM, no timers, no storage. The page (game.js) and the
    Node tests (tests/core.test.js) both run this same file, so what the tests
@@ -18,14 +18,27 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var W = 6, H = 6, N = W * H;
   var SYMBOLS = ['s', 'b', 'h', 'm', 'c'];
-  var LAST_STAGE = 10;
+  var LAST_STAGE = 20;       // Phase 2b: stages 11-20 (v1.0-1.1 ended at 10)
   var DAILY_LAST = 5;        // the daily dungeon is stages 1-5 on today's seed
-  var BOSS_STAGES = [5, 10];
+  var BOSS_STAGES = [5, 10, 15, 20];
+
+  /* ---------- Phase 2b: difficulty (normal runs only; daily is always 'normal') ----------
+     hp scales enemy HP, gold scales gold from clears (and so the bank),
+     score scales the final score. */
+  var REGEN = 0.02;    // hydra heals this share of max HP each turn
+  var DIFFS = ['easy', 'normal', 'hard'];
+  var DIFF = {
+    easy:   { hp: 0.75, gold: 0.75, score: 1 },
+    normal: { hp: 1,    gold: 1,    score: 1 },
+    hard:   { hp: 1.3,  gold: 1,    score: 1.5 }
+  };
+  function diffOf(run) { return DIFF[run && run.diff] ? run.diff : 'normal'; }
   var MP_MAX = 10;
   var BOSS_HP = 1.25;  // GDD §5-5 knob: first playtest may lower this to 1.10
+  var BOSS_HEAL = 0.5; // Phase 2b: share of max HP healed on a boss kill (stage 20 ends the run)
 
   /* ---------- Phase 2: permanent upgrades (bought with banked gold) ----------
      Each has 10 levels; level L costs round(20 × 1.35^L). Bonus per level is
@@ -47,10 +60,10 @@
     }
   }
 
-  /* ---------- Phase 2: relics (pick 1 of 3 after clearing stage 3, 6, 9) ---------- */
+  /* ---------- Phase 2: relics (pick 1 of 3 after clearing stage 3, 6, 9, 13, 17) ---------- */
   var RELICS = ['opener', 'moss', 'spill', 'echo', 'purse', 'herald',
                 'edge', 'focus', 'vial', 'spring', 'salve', 'haggle'];
-  var RELIC_STAGES = [3, 6, 9];
+  var RELIC_STAGES = [3, 6, 9, 13, 17];
   function hasRelic(run, id) { return !!(run && run.relics && run.relics.indexOf(id) >= 0); }
   function dailySeed(day) { return fnv1a('daily:' + day); }
 
@@ -265,34 +278,66 @@
 
   /* ---------- enemies ---------- */
 
+  /* The 14 kinds of enemy, in codex order. */
   var ENEMIES = [
     null,
-    { id: 'slime',  trait: 'none' },
-    { id: 'bat',    trait: 'double' },     // every 2nd turn ×1.5
-    { id: 'golem',  trait: 'guard' },      // every 3rd turn: next player turn deals 50%
-    { id: 'vine',   trait: 'poison' },     // hit → poison 2/turn, 3 turns
-    { id: 'keeper', trait: 'smash' },      // boss: every 3rd turn ×2.0, announced
-    { id: 'skull',  trait: 'enrage' },     // HP ≤ 30% → ATK +3
-    { id: 'shade',  trait: 'erode' },      // halves your block before the hit
-    { id: 'beetle', trait: 'shell' },      // any single hit of 10+ is cut by 3
-    { id: 'ember',  trait: 'burn' },       // hit → burn 3/turn, 2 turns
-    { id: 'crown',  trait: 'lock' }        // boss: at 66% and 33% HP, locks 2 tiles for 2 turns
+    { id: 'slime',   trait: 'none' },
+    { id: 'bat',     trait: 'double' },     // every 2nd turn ×1.5
+    { id: 'golem',   trait: 'guard' },      // every 3rd turn: next player turn deals 50%
+    { id: 'vine',    trait: 'poison' },     // hit → poison 2/turn, 3 turns
+    { id: 'keeper',  trait: 'smash' },      // boss: every 3rd turn ×2.0, announced
+    { id: 'skull',   trait: 'enrage' },     // HP ≤ 30% → ATK +3
+    { id: 'shade',   trait: 'erode' },      // halves your block before the hit
+    { id: 'beetle',  trait: 'shell' },      // any single hit of 10+ is cut by 3
+    { id: 'ember',   trait: 'burn' },       // hit → burn 3/turn, 2 turns
+    { id: 'crown',   trait: 'lock' },       // boss: at 66% and 33% HP, locks 2 tiles for 2 turns
+    /* Phase 2b */
+    { id: 'wisp',    trait: 'drain' },      // heals by the HP damage it deals
+    { id: 'thorn',   trait: 'reflect' },    // a stroke it survives sends back 20% (max 8), ignoring block
+    { id: 'hydra',   trait: 'regen' },      // boss: heals 2% max HP a turn; at 50% HP, ATK +4 once
+    { id: 'monarch', trait: 'royal' }       // boss: smash every 3rd turn and locks at 66%/33%
   ];
+  /* Which enemy each stage brings. 11-20 bring back six old foes as elites
+     (stronger numbers, same trait) and the four new ones. */
+  var STAGE_PLAN = [null,
+    'slime', 'bat', 'golem', 'vine', 'keeper', 'skull', 'shade', 'beetle', 'ember', 'crown',
+    'bat*', 'wisp', 'golem*', 'thorn', 'hydra', 'vine*', 'shade*', 'beetle*', 'ember*', 'monarch'];
+  function kindOf(id) {
+    for (var i = 1; i < ENEMIES.length; i++) if (ENEMIES[i].id === id) return ENEMIES[i];
+    return null;
+  }
+  function firstStage(id) {
+    for (var s = 1; s < STAGE_PLAN.length; s++) if (STAGE_PLAN[s].replace('*', '') === id) return s;
+    return 0;
+  }
 
   function isBoss(stage) { return BOSS_STAGES.indexOf(stage) >= 0; }
 
-  function enemyFor(stage) {
-    var hp = Math.round(32 * Math.pow(1.28, stage - 1));
-    var atk = Math.round(5 * Math.pow(1.16, stage - 1));
+  /* Stages 1-10 keep the v1.0 curve; past 10 it grows more slowly so 11-20
+     is reachable with permanent upgrades and relics. */
+  function baseHp(stage) {
+    return stage <= 10 ? 32 * Math.pow(1.28, stage - 1) : 32 * Math.pow(1.28, 9) * Math.pow(1.04, stage - 10);
+  }
+  function baseAtk(stage) {
+    return stage <= 10 ? 5 * Math.pow(1.16, stage - 1) : 5 * Math.pow(1.16, 9) * Math.pow(1.04, stage - 10);
+  }
+
+  function enemyFor(stage, diff) {
+    var d = DIFF[diff] || DIFF.normal;
+    var hp = Math.round(baseHp(stage));
+    var atk = Math.round(baseAtk(stage));
     var gold = 8 + 4 * (stage - 1);
     if (isBoss(stage)) { hp = Math.round(hp * BOSS_HP); atk = Math.round(atk * 1.4); gold *= 3; }
-    var e = ENEMIES[stage];
+    hp = Math.max(1, Math.round(hp * d.hp));
+    var tag = STAGE_PLAN[stage] || 'slime';
+    var e = kindOf(tag.replace('*', ''));
     return {
-      id: e.id, trait: e.trait, boss: isBoss(stage),
+      id: e.id, trait: e.trait, boss: isBoss(stage), elite: tag.indexOf('*') > 0,
       hp: hp, maxHp: hp, atk: atk, gold: gold,
       turn: 1,           // the enemy's next attack is its turn N
       guard: false,      // golem stance active during this player turn
-      phase: 0           // crown: how many lock phases have fired
+      phase: 0,          // crown/monarch: how many lock phases have fired
+      grown: false       // hydra: ATK +4 has happened
     };
   }
 
@@ -301,11 +346,13 @@
     var e = run.enemy, t = e.turn;
     var atk = e.atk + Math.floor((t - 1) / 4);
     if (e.trait === 'enrage' && e.hp <= e.maxHp * 0.3) atk += 3;
+    if (e.grown) atk += 4;
     var kind = 'hit', dmg = atk;
     if (e.trait === 'double' && t % 2 === 0) { kind = 'double'; dmg = Math.round(atk * 1.5); }
-    if (e.trait === 'smash' && t % 3 === 0) { kind = 'smash'; dmg = Math.round(atk * 2); }
+    var smasher = e.trait === 'smash' || e.trait === 'royal';
+    if (smasher && t % 3 === 0) { kind = 'smash'; dmg = Math.round(atk * 2); }
     var smashIn = 0;
-    if (e.trait === 'smash') smashIn = (3 - (t % 3)) % 3;
+    if (smasher) smashIn = (3 - (t % 3)) % 3;
     return {
       kind: kind, dmg: dmg,
       guardNext: e.trait === 'guard' && t % 3 === 0,
@@ -337,8 +384,9 @@
 
   /* ---------- the run ---------- */
 
-  /* opts.mode: 'normal' (stages 1-10, permanent upgrades apply) or 'daily'
-     (stages 1-5, base stats, seed from the date). opts.meta: {atk: lv, ...}. */
+  /* opts.mode: 'normal' (stages 1-20, permanent upgrades apply) or 'daily'
+     (stages 1-5, base stats, seed from the date). opts.meta: {atk: lv, ...}.
+     opts.diff: 'easy' | 'normal' | 'hard' (normal runs only). */
   function newRun(seed, opts) {
     opts = opts || {};
     seed = (seed >>> 0) || (Math.floor(Math.random() * 4294967296) >>> 0);
@@ -346,7 +394,8 @@
     var meta = daily ? {} : (opts.meta || {});
     function mb(id) { return metaBonus(id, meta[id] || 0); }
     var run = {
-      v: 2, seed: seed, mode: daily ? 'daily' : 'normal', day: daily ? String(opts.day || '') : '',
+      v: 3, seed: seed, mode: daily ? 'daily' : 'normal', day: daily ? String(opts.day || '') : '',
+      diff: daily || !DIFF[opts.diff] ? 'normal' : opts.diff,
       lastStage: daily ? DAILY_LAST : LAST_STAGE,
       stage: 1, phase: 'battle',
       hp: 100 + mb('hp'), maxHp: 100 + mb('hp'),
@@ -361,20 +410,26 @@
     return run;
   }
 
-  /* A v1 save (Phase 1) has no Phase 2 fields; fill them so it keeps playing. */
+  /* Older saves lack later fields; fill them so the run keeps playing.
+     v1 (Phase 1) → v2 (Phase 2) → v3 (Phase 2b: difficulty, 20 stages). */
   function upgradeRun(run) {
     if (!run || typeof run !== 'object') return null;
     if (run.v === 1) {
-      run.v = 2; run.mode = 'normal'; run.day = ''; run.lastStage = LAST_STAGE;
+      run.v = 2; run.mode = 'normal'; run.day = '';
       run.goldPct = 0; run.earned = run.gold || 0; run.relics = []; run.relicOffers = null;
     }
-    return run.v === 2 ? run : null;
+    if (run.v === 2) {
+      run.v = 3; run.diff = 'normal';
+      if (run.mode !== 'daily') run.lastStage = LAST_STAGE;
+      if (run.enemy) { run.enemy.elite = false; run.enemy.grown = false; }
+    }
+    return run.v === 3 ? run : null;
   }
 
   function startStage(run, stage) {
     run.stage = stage;
     run.phase = 'battle';
-    run.enemy = enemyFor(stage);
+    run.enemy = enemyFor(stage, diffOf(run));
     run.block = 0;
     run.coins = 0;
     run.mp = Math.min(MP_MAX, run.mp + run.mpNext + (isBoss(stage) && hasRelic(run, 'herald') ? 5 : 0));
@@ -396,6 +451,7 @@
     if (e.guard) dmg = Math.floor(dmg * 0.5);
     if (e.trait === 'shell' && dmg >= 10) dmg -= 3;
     e.hp = Math.max(0, e.hp - dmg);
+    if (e.trait === 'regen' && !e.grown && e.hp > 0 && e.hp <= e.maxHp * 0.5) e.grown = true;   // hydra grows once
     return dmg;
   }
 
@@ -411,10 +467,10 @@
     log.mp += gain.mp; log.coins += gain.coins;
   }
 
-  /* Crown lock phases fire when its HP first drops past 66% and 33%. */
+  /* Crown/monarch lock phases fire when its HP first drops past 66% and 33%. */
   function crownCheck(run, rng, log) {
     var e = run.enemy;
-    if (e.trait !== 'lock' || e.hp <= 0) return;
+    if ((e.trait !== 'lock' && e.trait !== 'royal') || e.hp <= 0) return;
     var want = e.hp <= e.maxHp * 0.33 ? 2 : e.hp <= e.maxHp * 0.66 ? 1 : 0;
     while (e.phase < want) {
       e.phase++;
@@ -431,7 +487,19 @@
 
   function emptyLog() {
     return { dmg: 0, block: 0, heal: 0, mp: 0, coins: 0, chains: 0, removed: [], chainCells: [],
-             locked: [], phase: 0, reshuffled: 0, enemy: null, cleared: false, dead: false };
+             locked: [], phase: 0, reshuffled: 0, reflect: 0, enemy: null, cleared: false, dead: false };
+  }
+
+  /* Thornback: a stroke or strike it survives sends back 20% of the damage
+     dealt (max 8), straight to HP. Returns true if that killed the player. */
+  function thorns(run, log) {
+    var e = run.enemy;
+    if (e.trait !== 'reflect' || e.hp <= 0 || log.dmg <= 0) return false;
+    var back = Math.min(8, Math.floor(log.dmg * 0.2));
+    if (!back) return false;
+    run.hp = Math.max(0, run.hp - back);
+    log.reflect = back;
+    return run.hp <= 0;
   }
 
   /* One player turn: the stroke, the automatic chains, then the enemy. */
@@ -465,6 +533,7 @@
     run.turns++; run.stageTurns++;
     crownCheck(run, rng, log);
     if (run.enemy.hp <= 0) { run.rng = rng.s; clearStage(run, rng, log); return { ok: true, log: log }; }
+    if (thorns(run, log)) { run.rng = rng.s; endRun(run, false); log.dead = true; return { ok: true, log: log }; }
 
     run.enemy.guard = false;
     enemyTurn(run, log);
@@ -483,7 +552,12 @@
     if (it.erode) run.block = Math.floor(run.block / 2);
     ev.blocked = Math.min(run.block, it.dmg);
     ev.taken = it.dmg - ev.blocked;
+    var hpBefore = run.hp;
     run.hp = Math.max(0, run.hp - ev.taken);
+    if (e.trait === 'drain' && hpBefore > run.hp) {     // wisp: heals by the HP damage dealt
+      ev.drain = Math.min(e.maxHp - e.hp, hpBefore - run.hp);
+      e.hp += ev.drain;
+    }
     var salve = hasRelic(run, 'salve') ? 1 : 0;   // relic: poison and burn tick 1 less
     if (it.poison && ev.taken > 0) { run.poison = { turns: 3, dmg: 2 - salve }; ev.status = 'poison'; }
     if (it.burn && ev.taken > 0) { run.burn = { turns: 2, dmg: 3 - salve }; ev.status = 'burn'; }
@@ -491,6 +565,10 @@
     if (run.hp > 0 && run.poison.turns > 0) { run.hp = Math.max(0, run.hp - run.poison.dmg); ev.dot += run.poison.dmg; run.poison.turns--; }
     if (run.hp > 0 && run.burn.turns > 0) { run.hp = Math.max(0, run.hp - run.burn.dmg); ev.dot += run.burn.dmg; run.burn.turns--; }
     if (it.guardNext) { e.guard = true; ev.guard = true; }
+    if (e.trait === 'regen') {                          // hydra: 2% a turn
+      ev.regen = Math.min(e.maxHp - e.hp, Math.max(1, Math.floor(e.maxHp * REGEN)));
+      e.hp += ev.regen;
+    }
     for (var i = 0; i < N; i++) if (run.locks[i] > 0) run.locks[i]--;
     /* relic: up to 5 unused block carries over */
     run.block = hasRelic(run, 'moss') ? Math.min(5, Math.max(0, run.block - ev.blocked)) : 0;
@@ -501,7 +579,7 @@
 
   function clearStage(run, rng, log) {
     log.cleared = true;
-    var gain = Math.floor((run.enemy.gold + run.coins) * (1 + (run.goldPct || 0) / 100));
+    var gain = Math.floor((run.enemy.gold + run.coins) * (1 + (run.goldPct || 0) / 100) * DIFF[diffOf(run)].gold);
     run.gold += gain;
     run.earned = (run.earned || 0) + gain;
     log.goldGain = gain;
@@ -509,6 +587,12 @@
     run.coins = 0;
     run.cleared++;
     if (run.enemy.boss) run.bossKills++;
+    /* Phase 2b: a boss kill heals 50% of max HP, so a long run has breathers
+       (not on the last stage, so it can't pad the final score) */
+    if (run.enemy.boss && run.stage < (run.lastStage || LAST_STAGE)) {
+      log.bossHeal = Math.min(run.maxHp - run.hp, Math.floor(run.maxHp * BOSS_HEAL));
+      run.hp += log.bossHeal;
+    }
     run.poison = { turns: 0, dmg: 0 };
     run.burn = { turns: 0, dmg: 0 };
     if (run.stage >= (run.lastStage || LAST_STAGE)) { endRun(run, true); return; }
@@ -586,6 +670,7 @@
     var rng = new Rng(run.rng);
     crownCheck(run, rng, log);
     if (run.enemy.hp <= 0) clearStage(run, rng, log);
+    else if (thorns(run, log)) { endRun(run, false); log.dead = true; }
     else if (log.locked.length) {
       /* a lock phase fired by a skill can leave no legal stroke (v1.0.0 bug) */
       var fixed = ensureMove(run.board, rng, run.locks);
@@ -596,13 +681,14 @@
   }
 
   function score(run) {
-    return run.cleared * 100 + Math.max(0, run.hp) * 2 + run.gold * 2 + run.bossKills * 500;
+    var raw = run.cleared * 100 + Math.max(0, run.hp) * 2 + run.gold * 2 + run.bossKills * 500;
+    return Math.round(raw * DIFF[diffOf(run)].score);
   }
 
   function endRun(run, won) {
     run.phase = 'over';
     run.result = { won: won, stage: run.stage, score: score(run), cleared: run.cleared,
-                   earned: run.earned || 0, mode: run.mode || 'normal' };
+                   earned: run.earned || 0, mode: run.mode || 'normal', diff: diffOf(run) };
   }
 
   /* Preview of a stroke while the finger is still down. */
@@ -619,6 +705,8 @@
   return {
     VERSION: VERSION, W: W, H: H, N: N, SYMBOLS: SYMBOLS, LAST_STAGE: LAST_STAGE, DAILY_LAST: DAILY_LAST,
     MP_MAX: MP_MAX, UPGRADES: UPGRADES, SKILLS: SKILLS, ENEMIES: ENEMIES,
+    BOSS_STAGES: BOSS_STAGES, STAGE_PLAN: STAGE_PLAN, firstStage: firstStage, kindOf: kindOf,
+    DIFFS: DIFFS, DIFF: DIFF,
     META: META, META_MAX: META_MAX, metaCost: metaCost, metaBonus: metaBonus,
     RELICS: RELICS, RELIC_STAGES: RELIC_STAGES, hasRelic: hasRelic, pickRelic: pickRelic,
     skillCost: skillCost, dailySeed: dailySeed, upgradeRun: upgradeRun,

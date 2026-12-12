@@ -8,6 +8,7 @@
 - 기록은 이 브라우저 `localStorage`(`monomint.dungeon.v1`)에만 저장, 서버 없음
 - KO/EN 전환 (가이드는 한국어)
 - 오늘의 던전(날짜 시드 5스테이지, 하루 3번) · 금고와 영구 강화 6종 · 유물 12종 · 몬스터 도감 (v1.1.0)
+- 스테이지 20(보스 5·10·15·20, 적 14종) · 난이도 3단 순한 민트/기본/진한 민트 (v1.2.0)
 
 설계: [`docs/GDD.md`](docs/GDD.md) · 변경 기록: [`CHANGELOG.md`](CHANGELOG.md)
 
@@ -27,6 +28,7 @@ node --test tests/*.test.js          # 규칙 엔진 테스트
 node tools/sim.js 200 1              # 밸런스 시뮬레이션 (봇 200판)
 node tools/sim.js 200 1 6            # 영구 강화 전부 Lv 6일 때
 node tools/sim.js 200 1 0 daily      # 오늘의 던전 규칙
+node tools/sim.js 200 1 10 normal easy  # 영구 강화 최대 + 순한 민트
 npm ci                               # jsdom 26 설치 (package.json에 고정)
 node tools/smoke-dom.mjs             # 브라우저 없이 화면 흐름 스모크
 node tools/qa.mjs                    # Playwright 실브라우저 QA (390/320/1280 × KO/EN)
