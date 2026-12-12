@@ -1,4 +1,4 @@
-/* 민트 던전 — UI, input, sound, save. v1.0.0
+/* 민트 던전 — UI, input, sound, save. v1.1.0
    Rules live in core.js (window.MDCore); this file only shows them.
    Storage: localStorage only (monomint.dungeon.v1). No server, no login. */
 (function () {
@@ -20,19 +20,42 @@
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function wait(ms) { return new Promise(function (r) { setTimeout(r, reduceMotion ? 0 : ms); }); }
 
-  /* ---------- save ---------- */
+  /* ---------- save ----------
+     v2 (Phase 2) keeps the same key and adds: drun (today's daily run), bank
+     (gold kept between runs), meta (permanent upgrade levels), codex
+     ({enemyId: {seen, kills}}), daily ({day, tries, best, won}). A v1 save
+     is upgraded in place. */
 
-  var save = { v: 1, run: null, best: null, sound: true };
+  var DAILY_TRIES = 3;
+  var save = { v: 2, run: null, drun: null, best: null, sound: true, bank: 0, meta: {}, codex: {},
+               daily: { day: '', tries: 0, best: 0, won: false } };
+  function okRun(r) {
+    r = C.upgradeRun(r);
+    return r && Array.isArray(r.board) && r.board.length === C.N && r.enemy &&
+      (r.phase === 'battle' || r.phase === 'shop' || r.phase === 'relic') ? r : null;
+  }
+  function int(x, lo, hi) { x = Math.floor(+x); return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : lo; }
   function load() {
     try {
       var raw = localStorage.getItem(STORE);
       if (!raw) return;
       var d = JSON.parse(raw);
-      if (!d || d.v !== 1) return;
+      if (!d || (d.v !== 1 && d.v !== 2)) return;
       save.best = d.best && typeof d.best.score === 'number' ? d.best : null;
       save.sound = d.sound !== false;
-      var r = d.run;
-      if (r && r.v === 1 && Array.isArray(r.board) && r.board.length === C.N && r.enemy && (r.phase === 'battle' || r.phase === 'shop')) save.run = r;
+      save.run = okRun(d.run);
+      if (save.run && save.run.mode === 'daily') save.run = null;
+      save.drun = okRun(d.drun);
+      if (save.drun && save.drun.mode !== 'daily') save.drun = null;
+      save.bank = int(d.bank, 0, 1e9);
+      C.META.forEach(function (id) { save.meta[id] = int(d.meta && d.meta[id], 0, C.META_MAX); });
+      C.ENEMIES.forEach(function (e) {
+        var c = e && d.codex && d.codex[e.id];
+        if (c) save.codex[e.id] = { seen: c.seen ? 1 : 0, kills: int(c.kills, 0, 1e6) };
+      });
+      var dl = d.daily || {};
+      save.daily = { day: typeof dl.day === 'string' ? dl.day : '', tries: int(dl.tries, 0, DAILY_TRIES),
+                     best: int(dl.best, 0, 1e7), won: !!dl.won };
     } catch (e) { /* private mode or broken JSON: start clean */ }
   }
   function persist() {
@@ -94,6 +117,32 @@
   };
   function enemyArt(id) { return '<svg viewBox="0 0 64 64" role="presentation">' + (ART[id] || ART.slime) + '</svg>'; }
 
+  /* ---------- daily dungeon (local date, no server) ---------- */
+
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function rollDay() {
+    var day = today();
+    if (save.daily.day !== day) save.daily = { day: day, tries: 0, best: 0, won: false };
+    if (save.drun && save.drun.day !== day) save.drun = null;   // yesterday's daily run expires
+  }
+  function dailyLeft() { rollDay(); return Math.max(0, DAILY_TRIES - save.daily.tries); }
+
+  /* ---------- codex ---------- */
+
+  function noteSeen(id) {
+    var c = save.codex[id] || (save.codex[id] = { seen: 0, kills: 0 });
+    c.seen = 1;
+  }
+  function noteKill(id) { noteSeen(id); save.codex[id].kills++; }
+  function codexFound() {
+    var n = 0;
+    C.ENEMIES.forEach(function (e) { if (e && save.codex[e.id] && save.codex[e.id].kills > 0) n++; });
+    return n;
+  }
+
   /* ---------- state ---------- */
 
   var run = null;
@@ -107,7 +156,9 @@
 
   var el = {};
   function grab() {
-    ['startScreen', 'battleScreen', 'startBest', 'playBtn', 'newRunBtn', 'enemyArt', 'stageTag', 'bossTag',
+    ['dailyBtn', 'dailyLine', 'metaBtn', 'codexBtn', 'codexChip', 'dailyTag', 'relicRow', 'relicSheet', 'relicOffers',
+     'metaSheet', 'metaBank', 'metaList', 'metaClose', 'codexSheet', 'codexCount', 'codexList', 'codexClose', 'resultBank',
+     'startScreen', 'battleScreen', 'startBest', 'playBtn', 'newRunBtn', 'enemyArt', 'stageTag', 'bossTag',
      'enemyName', 'enemyBar', 'enemyFill', 'enemyHp', 'intent', 'intentDmg', 'intentKind', 'traitLine',
      'board', 'trail', 'trailLine', 'floats', 'preview', 'meBar', 'meFill', 'meHp', 'blockVal', 'blockChip',
      'mpVal', 'goldVal', 'statusChip', 'hintStrike', 'hintBarrier', 'giveUpBtn', 'clearSheet', 'clearTitle',
@@ -133,6 +184,7 @@
     el.battleScreen.hidden = true;
     el.clearSheet.hidden = true;
     el.resultSheet.hidden = true;
+    el.relicSheet.hidden = true;
     renderStart();
   }
   function renderStart() {
@@ -145,24 +197,55 @@
       el.playBtn.textContent = t('start.play');
       el.newRunBtn.hidden = true;
     }
+    var left = dailyLeft();
+    if (save.drun) el.dailyBtn.textContent = t('daily.resume', { stage: save.drun.stage });
+    else el.dailyBtn.textContent = t('daily.play', { n: left, max: DAILY_TRIES });
+    el.dailyBtn.disabled = !save.drun && left <= 0;
+    el.dailyLine.textContent = save.daily.best ? t('daily.best', { score: save.daily.best }) + (save.daily.won ? ' · ' + t('daily.won') : '') : t('daily.lead');
+    el.metaBtn.textContent = t('meta.open', { n: save.bank });
+    var found = codexFound();
+    el.codexBtn.textContent = t('codex.open', { n: found, max: C.ENEMIES.length - 1 });
+    el.codexChip.hidden = found < C.ENEMIES.length - 1;
   }
   function showBattle() {
     el.startScreen.hidden = true;
     el.battleScreen.hidden = false;
+    noteSeen(run.enemy.id);
     renderBattle();
-    if (run.phase === 'shop') openClear(run._lastGain || 0);
-    else { el.clearSheet.hidden = true; el.board.focus({ preventScroll: true }); }
+    if (run.phase === 'relic') openRelic();
+    else if (run.phase === 'shop') openClear(run._lastGain || 0);
+    else { el.clearSheet.hidden = true; el.relicSheet.hidden = true; el.board.focus({ preventScroll: true }); }
   }
 
   function startRun(fresh) {
     if (fresh || !save.run) {
-      run = C.newRun();
+      run = C.newRun(0, { meta: save.meta });
       save.run = run;
       persist();
       track('stage_start', { stage: 1, boss: false });
     } else {
       run = save.run;
     }
+    clearPath();
+    lastLog = '';
+    showBattle();
+  }
+
+  /* Today's dungeon: stages 1-5 on a seed from the local date, base stats,
+     3 tries a day. Every player gets the same boards on the same date. */
+  function startDaily() {
+    rollDay();
+    if (save.drun) run = save.drun;
+    else {
+      if (dailyLeft() <= 0) { toast(t('daily.none')); renderStart(); return; }
+      var day = save.daily.day;
+      save.daily.tries++;
+      run = C.newRun(C.dailySeed(day), { mode: 'daily', day: day });
+      save.drun = run;
+      track('daily_start', { try_no: save.daily.tries });
+      track('stage_start', { stage: 1, boss: false, mode: 'daily' });
+    }
+    persist();
     clearPath();
     lastLog = '';
     showBattle();
@@ -191,8 +274,9 @@
     var e = run.enemy, it = C.intent(run);
     el.enemy.classList.toggle('is-boss', !!e.boss);
     el.enemyArt.innerHTML = enemyArt(e.id);
-    el.stageTag.textContent = t('hud.stage', { n: run.stage });
+    el.stageTag.textContent = t('hud.stage', { n: run.stage, last: run.lastStage });
     el.bossTag.hidden = !e.boss;
+    el.dailyTag.hidden = run.mode !== 'daily';
     el.enemyName.textContent = t('enemy.' + e.id);
     el.enemyFill.style.width = (100 * e.hp / e.maxHp) + '%';
     el.enemyHp.textContent = e.hp + '/' + e.maxHp;
@@ -223,9 +307,17 @@
     el.hintStrike.textContent = t('skill.strike.hint', { n: run.atk * 6 });
     el.hintBarrier.textContent = t('skill.barrier.hint', { n: 25 + run.def * 2 });
     el.skills.forEach(function (b) {
-      var sk = C.SKILLS[b.getAttribute('data-skill')];
-      b.disabled = busy || run.phase !== 'battle' || run.skillUsed || run.mp < sk.mp;
+      var cost = C.skillCost(run, b.getAttribute('data-skill'));
+      b.querySelector('.skill-cost').textContent = cost + ' MP';
+      b.disabled = busy || run.phase !== 'battle' || run.skillUsed || run.mp < cost;
     });
+    var rel = run.relics || [];
+    el.relicRow.hidden = !rel.length;
+    el.relicRow.innerHTML = rel.map(function (id) {
+      return '<span class="relic-chip" title="' + esc(t('relic.' + id + '.d')) + '">' +
+        '<svg aria-hidden="true"><use href="#ico-relic"/></svg>' + esc(t('relic.' + id)) +
+        '<span class="sr-only"> — ' + esc(t('relic.' + id + '.d')) + '</span></span>';
+    }).join('');
     renderBoard();
     renderPreview();
   }
@@ -364,14 +456,15 @@
   }
 
   function afterTurn(log) {
+    if (log.killed) noteKill(log.killed);
     if (run.phase === 'over') { finish(); return; }
     if (log.cleared) {
       sfx.clear();
-      track('stage_clear', { stage: run.stage, turns: run.stageTurns });
+      track('stage_clear', { stage: run.stage, turns: run.stageTurns, mode: run.mode });
       run._lastGain = log.goldGain || 0;
       persist();
       renderBattle();
-      openClear(run._lastGain);
+      if (run.phase === 'relic') openRelic(); else openClear(run._lastGain);
       return;
     }
     renderBattle();
@@ -379,9 +472,9 @@
 
   function castSkill(id) {
     if (busy || !run || run.phase !== 'battle') return;
-    var sk = C.SKILLS[id];
+    var cost = C.skillCost(run, id);
     if (run.skillUsed) { toast(t('skill.used')); return; }
-    if (run.mp < sk.mp) { toast(t('skill.noMp', { n: sk.mp })); return; }
+    if (run.mp < cost) { toast(t('skill.noMp', { n: cost })); return; }
     var res = C.castSkill(run, id);
     if (!res.ok) return;
     sfx.skill();
@@ -396,6 +489,77 @@
     afterTurn(log);
   }
 
+  /* ---------- relic sheet (after stages 3, 6, 9) ---------- */
+
+  function openRelic() {
+    el.clearSheet.hidden = true;
+    el.relicOffers.innerHTML = run.relicOffers.map(function (id) {
+      return '<button class="offer offer--relic" type="button" data-relic="' + id + '">' +
+        '<svg class="offer-ico relic-ico" aria-hidden="true"><use href="#ico-relic"/></svg>' +
+        '<span class="offer-txt"><b>' + esc(t('relic.' + id)) + '</b><span>' + esc(t('relic.' + id + '.d')) + '</span></span></button>';
+    }).join('');
+    el.relicSheet.hidden = false;
+    setTimeout(function () { var f = el.relicOffers.querySelector('.offer'); if (f) f.focus(); }, 30);
+  }
+  function takeRelic(id) {
+    var stage = run.stage;
+    if (!C.pickRelic(run, id).ok) { sfx.bad(); return; }
+    sfx.buy();
+    track('relic_pick', { relic: id, stage: stage });
+    el.relicSheet.hidden = true;
+    persist();
+    renderBattle();
+    openClear(run._lastGain || 0);
+  }
+
+  /* ---------- permanent upgrades (start screen) ---------- */
+
+  var META_ICON = { atk: 's', def: 'b', hp: 'h', heal: 'h', mp: 'm', gold: 'c' };
+  function openMeta() {
+    el.metaBank.textContent = t('meta.bank', { n: save.bank });
+    el.metaList.innerHTML = C.META.map(function (id) {
+      var lv = save.meta[id] || 0, cost = C.metaCost(lv), max = lv >= C.META_MAX;
+      return '<div class="meta-row">' +
+        '<svg class="offer-ico" style="color:var(--c-' + META_ICON[id] + ')" aria-hidden="true"><use href="#sym-' + META_ICON[id] + '"/></svg>' +
+        '<span class="offer-txt"><b>' + esc(t('meta.' + id)) + ' <span class="lv">Lv ' + lv + '/' + C.META_MAX + '</span></b>' +
+        '<span>' + esc(t('meta.' + id + '.now', { n: C.metaBonus(id, lv) })) +
+        (max ? '' : ' → ' + esc(t('meta.' + id + '.now', { n: C.metaBonus(id, lv + 1) }))) + '</span></span>' +
+        '<button class="mm-btn meta-buy" type="button" data-meta="' + id + '"' + (max || save.bank < cost ? ' disabled' : '') + '>' +
+        esc(max ? t('meta.max') : t('clear.cost', { n: cost })) + '</button></div>';
+    }).join('');
+    el.metaSheet.hidden = false;
+  }
+  function buyMeta(id) {
+    var lv = save.meta[id] || 0, cost = C.metaCost(lv);
+    if (lv >= C.META_MAX || save.bank < cost) { sfx.bad(); return; }
+    save.bank -= cost;
+    save.meta[id] = lv + 1;
+    sfx.buy();
+    track('meta_buy', { upgrade: id, level: lv + 1 });
+    persist();
+    openMeta();
+    var b = el.metaList.querySelector('[data-meta="' + id + '"]');
+    if (b && !b.disabled) b.focus(); else el.metaClose.focus();
+    renderStart();
+  }
+
+  /* ---------- codex (start screen) ---------- */
+
+  function openCodex() {
+    var found = codexFound();
+    el.codexCount.textContent = t('codex.count', { n: found, max: C.ENEMIES.length - 1 });
+    el.codexList.innerHTML = C.ENEMIES.slice(1).map(function (e, k) {
+      var c = save.codex[e.id], seen = c && c.seen;
+      return '<div class="codex-row' + (seen ? '' : ' is-unknown') + '">' +
+        '<div class="codex-art" aria-hidden="true">' + (seen ? enemyArt(e.id) : '?') + '</div>' +
+        '<div class="codex-txt"><b>' + (k + 1) + '. ' + esc(seen ? t('enemy.' + e.id) : t('codex.unknown')) + '</b>' +
+        (seen ? '<span>' + esc(t('codex.' + e.id)) + '</span><span class="codex-tip">' + esc(t('codex.tip', { tip: t('codex.' + e.id + '.tip') })) + '</span>' : '<span>' + esc(t('codex.hint', { n: k + 1 })) + '</span>') +
+        '</div><span class="codex-kills">' + esc(t('codex.kills', { n: c ? c.kills : 0 })) + '</span></div>';
+    }).join('');
+    el.codexSheet.hidden = false;
+    track('codex_open', { found: found });
+  }
+
   /* ---------- clear sheet ---------- */
 
   var OFFER_ICON = { atk: 's', def: 'b', hp: 'h', heal: 'h', mana: 'm' };
@@ -403,13 +567,14 @@
     el.clearTitle.textContent = t('clear.title', { n: run.stage });
     el.clearGold.textContent = t('clear.gold', { n: gain, total: run.gold });
     el.offers.innerHTML = run.offers.map(function (id) {
-      var cost = C.upgradeCost(id);
+      var cost = C.upgradeCost(id, run);
       return '<button class="offer" type="button" data-offer="' + id + '"' + (run.gold < cost ? ' disabled' : '') + '>' +
         '<svg class="offer-ico t-' + OFFER_ICON[id] + '" style="color:var(--c-' + OFFER_ICON[id] + ')" aria-hidden="true"><use href="#sym-' + OFFER_ICON[id] + '"/></svg>' +
         '<span class="offer-txt"><b>' + esc(t('up.' + id)) + '</b><span>' + esc(t('up.' + id + '.d')) + '</span></span>' +
         '<span class="offer-cost">' + esc(t('clear.cost', { n: cost })) + '</span></button>';
     }).join('');
-    el.restBtn.textContent = t('clear.rest');
+    el.restBtn.textContent = t('clear.rest', { n: C.hasRelic(run, 'vial') ? 45 : 30 });
+    el.relicSheet.hidden = true;
     el.clearSheet.hidden = false;
     var first = el.offers.querySelector('.offer:not(:disabled)') || el.restBtn;
     setTimeout(function () { first.focus(); }, 30);
@@ -422,7 +587,8 @@
     el.clearSheet.hidden = true;
     lastLog = '';
     clearPath();
-    track('stage_start', { stage: run.stage, boss: !!run.enemy.boss });
+    track('stage_start', { stage: run.stage, boss: !!run.enemy.boss, mode: run.mode });
+    noteSeen(run.enemy.id);
     persist();
     renderBattle();
     el.board.focus({ preventScroll: true });
@@ -433,19 +599,30 @@
   function finish() {
     var r = run.result;
     if (r.won) sfx.clear(); else sfx.lose();
-    track('run_end', { stage: r.stage, score: r.score, won: r.won, cleared: r.cleared, turns: run.turns });
-    var isBest = !save.best || r.score > save.best.score;
-    if (isBest) save.best = { stage: r.won ? 10 : r.stage, score: r.score, won: !!r.won };
-    save.run = null;
+    track('run_end', { stage: r.stage, score: r.score, won: r.won, cleared: r.cleared, turns: run.turns, mode: run.mode });
+    var daily = run.mode === 'daily', isBest;
+    /* Gold earned at clears goes to the bank, also after giving up. The first
+       daily clear of the day banks double (a game rule, not an ad reward). */
+    var bank = r.earned || 0, doubled = false;
+    if (daily) {
+      rollDay();
+      isBest = r.score > save.daily.best;
+      if (isBest) save.daily.best = r.score;
+      if (r.won && !save.daily.won) { save.daily.won = true; bank *= 2; doubled = true; }
+      save.drun = null;
+    } else {
+      isBest = !save.best || r.score > save.best.score;
+      if (isBest) save.best = { stage: r.won ? run.lastStage : r.stage, score: r.score, won: !!r.won };
+      save.run = null;
+    }
+    save.bank += bank;
+    r.banked = bank; r.doubled = doubled; r.isBest = isBest;
     persist();
     renderBattle();
-    el.resultTitle.textContent = r.won ? t('result.win') : t('result.lose', { n: r.stage });
-    el.resultScore.textContent = t('result.score', { n: r.score });
+    finishText();
     el.newBest.hidden = !isBest;
-    el.resultDetail.textContent = t('result.detail', { cleared: r.cleared, boss: run.bossKills, turns: run.turns });
-    el.resultBest.textContent = t('result.best', { stage: save.best.stage, score: save.best.score });
     el.resultSheet.hidden = false;
-    setTimeout(function () { el.againBtn.focus(); }, 30);
+    setTimeout(function () { (el.againBtn.disabled ? el.homeBtn : el.againBtn).focus(); }, 30);
   }
 
   function giveUp() {
@@ -454,13 +631,15 @@
     if (now - armed.giveUp > 3000) { armed.giveUp = now; toast(t('toast.giveUp')); return; }
     armed.giveUp = 0;
     run.phase = 'over';
-    run.result = { won: false, stage: run.stage, score: C.score(run), cleared: run.cleared };
+    run.result = { won: false, stage: run.stage, score: C.score(run), cleared: run.cleared, earned: run.earned || 0, mode: run.mode };
     finish();
   }
 
   function copyResult() {
     var r = run && run.result; if (!r) return;
-    var text = r.won ? t('result.shareWin', { score: r.score, url: URL_HOME }) : t('result.share', { stage: r.stage, score: r.score, url: URL_HOME });
+    var text = run.mode === 'daily'
+      ? t(r.won ? 'result.shareDailyWin' : 'result.shareDaily', { day: run.day, stage: r.stage, score: r.score, url: URL_HOME })
+      : r.won ? t('result.shareWin', { score: r.score, url: URL_HOME }) : t('result.share', { stage: r.stage, score: r.score, url: URL_HOME });
     var done = function () { toast(t('result.copied')); track('share_result', { method: 'copy', stage: r.stage, score: r.score }); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
@@ -562,7 +741,8 @@
     else if (k === 'Backspace') { ev.preventDefault(); path.pop(); if (!path.length) tapMode = false; paintPath(); renderPreview(); }
   }
   function onGlobalKey(ev) {
-    if (!run || el.battleScreen.hidden || !el.clearSheet.hidden || !el.resultSheet.hidden) return;
+    if (ev.key === 'Escape' && (!el.metaSheet.hidden || !el.codexSheet.hidden)) { closeSheets(); return; }
+    if (!run || el.battleScreen.hidden || !el.clearSheet.hidden || !el.resultSheet.hidden || !el.relicSheet.hidden) return;
     if (ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName)) return;
     if (ev.key === '1') castSkill('strike');
     else if (ev.key === '2') castSkill('barrier');
@@ -607,7 +787,23 @@
       if (b && !b.disabled) pick(b.getAttribute('data-offer'));
     });
     el.restBtn.addEventListener('click', function () { pick('rest'); });
-    el.againBtn.addEventListener('click', function () { el.resultSheet.hidden = true; startRun(true); });
+    el.relicOffers.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-relic]');
+      if (b) takeRelic(b.getAttribute('data-relic'));
+    });
+    el.dailyBtn.addEventListener('click', function () { audio(); startDaily(); });
+    el.metaBtn.addEventListener('click', function () { openMeta(); setTimeout(function () { el.metaClose.focus(); }, 30); });
+    el.codexBtn.addEventListener('click', function () { openCodex(); setTimeout(function () { el.codexClose.focus(); }, 30); });
+    el.metaList.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-meta]');
+      if (b && !b.disabled) buyMeta(b.getAttribute('data-meta'));
+    });
+    el.metaClose.addEventListener('click', closeSheets);
+    el.codexClose.addEventListener('click', closeSheets);
+    el.againBtn.addEventListener('click', function () {
+      el.resultSheet.hidden = true;
+      if (run && run.mode === 'daily') startDaily(); else startRun(true);
+    });
     el.homeBtn.addEventListener('click', function () { el.resultSheet.hidden = true; run = null; showStart(); });
     el.copyBtn.addEventListener('click', copyResult);
     el.soundBtn.addEventListener('click', function () { save.sound = !save.sound; persist(); paintSound(); if (save.sound) sfx.link(3); });
@@ -618,26 +814,52 @@
       if (!el.battleScreen.hidden && run) {
         renderBattle();
         if (!el.clearSheet.hidden) openClear(run._lastGain || 0);
+        if (!el.relicSheet.hidden) openRelic();
         if (!el.resultSheet.hidden) finishText();
-      } else renderStart();
+      } else {
+        renderStart();
+        if (!el.metaSheet.hidden) openMeta();
+        if (!el.codexSheet.hidden) openCodex();
+      }
     });
 
     if (ADS_ENABLED) { /* Phase 4: fill [data-ad-slot] after approval. */ }
 
+    rollDay();
+    persist();
     showStart();
     track('app_start', { lang: I ? I.lang : 'ko', resume: !!save.run });
   }
 
-  function finishText() {
-    var r = run.result;
-    el.resultTitle.textContent = r.won ? t('result.win') : t('result.lose', { n: r.stage });
-    el.resultScore.textContent = t('result.score', { n: r.score });
-    el.resultDetail.textContent = t('result.detail', { cleared: r.cleared, boss: run.bossKills, turns: run.turns });
-    el.resultBest.textContent = t('result.best', { stage: save.best.stage, score: save.best.score });
+  function closeSheets() {
+    var wasMeta = !el.metaSheet.hidden;
+    el.metaSheet.hidden = true;
+    el.codexSheet.hidden = true;
+    renderStart();
+    (wasMeta ? el.metaBtn : el.codexBtn).focus();
   }
 
-  /* test hook for tools/qa.mjs */
-  window.__md = { get run() { return run; }, commit: function (p) { path = p.slice(); commit(); } };
+  function finishText() {
+    var r = run.result, daily = run.mode === 'daily';
+    el.resultTitle.textContent = r.won ? t(daily ? 'result.dailyWin' : 'result.win') : t('result.lose', { n: r.stage });
+    el.resultScore.textContent = t('result.score', { n: r.score });
+    el.resultDetail.textContent = t('result.detail', { cleared: r.cleared, boss: run.bossKills, turns: run.turns });
+    el.resultBank.textContent = t(r.doubled ? 'result.bankDouble' : 'result.bank', { n: r.banked || 0, total: save.bank });
+    if (daily) {
+      var left = dailyLeft();
+      el.resultBest.textContent = t('daily.bestLeft', { score: save.daily.best, n: left, max: DAILY_TRIES });
+      el.againBtn.textContent = left > 0 ? t('result.againDaily', { n: left }) : t('daily.none');
+      el.againBtn.disabled = left <= 0;
+    } else {
+      el.resultBest.textContent = t('result.best', { stage: save.best.stage, score: save.best.score });
+      el.againBtn.textContent = t('result.again');
+      el.againBtn.disabled = false;
+    }
+  }
+
+  /* test hook for tools/qa.mjs and tools/smoke-dom.mjs */
+  window.__md = { get run() { return run; }, get save() { return save; },
+    commit: function (p) { path = p.slice(); commit(); } };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

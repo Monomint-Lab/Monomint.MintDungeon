@@ -7,6 +7,7 @@
 - 외부 이미지 없음: 인라인 SVG + CSS, 소리는 Web Audio 합성
 - 기록은 이 브라우저 `localStorage`(`monomint.dungeon.v1`)에만 저장, 서버 없음
 - KO/EN 전환 (가이드는 한국어)
+- 오늘의 던전(날짜 시드 5스테이지, 하루 3번) · 금고와 영구 강화 6종 · 유물 12종 · 몬스터 도감 (v1.1.0)
 
 설계: [`docs/GDD.md`](docs/GDD.md) · 변경 기록: [`CHANGELOG.md`](CHANGELOG.md)
 
@@ -24,6 +25,8 @@ npx http-server -p 8080 .
 ```bash
 node --test tests/*.test.js          # 규칙 엔진 테스트
 node tools/sim.js 200 1              # 밸런스 시뮬레이션 (봇 200판)
+node tools/sim.js 200 1 6            # 영구 강화 전부 Lv 6일 때
+node tools/sim.js 200 1 0 daily      # 오늘의 던전 규칙
 NODE_PATH=<jsdom 설치 경로> node tools/smoke-dom.mjs   # 브라우저 없이 화면 흐름 스모크
 node tools/qa.mjs                    # Playwright 실브라우저 QA (390/320/1280 × KO/EN)
 ```

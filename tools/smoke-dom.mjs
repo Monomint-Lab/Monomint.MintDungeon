@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /* Mint Dungeon — DOM smoke test without a real browser (no layout).
    Usage: NODE_PATH=<dir with jsdom> node tools/smoke-dom.mjs
-   Plays a turn by keyboard, opens the shop, ends a run, switches language,
-   and loads guide.html — failing on any script error. Layout checks
+   Plays a turn by keyboard, opens the shop, picks a relic, ends a run,
+   plays the daily dungeon, buys a permanent upgrade, opens the codex,
+   upgrades a v1 save, switches language, and loads guide.html — failing on
+   any script error. Layout checks
    (scroll, 44px targets, drag) need tools/qa.mjs with a real browser. */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +27,7 @@ class Local extends ResourceLoader {
   }
 }
 
-async function open(file, lang) {
+async function open(file, lang, seed) {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', e => errors.push(String(e.message || e)));
@@ -36,6 +38,7 @@ async function open(file, lang) {
     beforeParse(w) {
       w.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
       w.HTMLElement.prototype.setPointerCapture = () => {};
+      if (seed) w.localStorage.setItem('monomint.dungeon.v1', JSON.stringify(seed));
     }
   });
   await new Promise(r => dom.window.addEventListener('load', r));
@@ -94,6 +97,24 @@ for (const lang of ['ko', 'en']) {
   // resume from save
   const saved = JSON.parse(w.localStorage.getItem('monomint.dungeon.v1'));
   if (!saved.run || saved.run.stage !== 2) fail('save did not keep the run');
+  if (saved.v !== 2) fail('save should be v2');
+  if (!saved.codex || !saved.codex.slime || saved.codex.slime.kills !== 1) fail('codex did not count the slime');
+
+  // stage 3 clear → relic sheet → shop → stage 4 with a relic chip
+  w.MDCore.startStage(w.__md.run, 3);
+  w.__md.run.enemy.hp = 1; w.__md.run.mp = 10; w.__md.run.skillUsed = false;
+  key(w, d, '1');
+  await sleep(50);
+  if (d.getElementById('relicSheet').hidden) fail('relic sheet did not open after stage 3');
+  const relics = d.querySelectorAll('#relicOffers [data-relic]');
+  if (relics.length !== 3) fail('expected 3 relic offers');
+  const rid = relics[0].getAttribute('data-relic');
+  relics[0].click();
+  if (!d.getElementById('relicSheet').hidden || d.getElementById('clearSheet').hidden) fail('relic pick did not lead to the shop');
+  d.getElementById('restBtn').click();
+  if (w.__md.run.stage !== 4) fail('did not reach stage 4');
+  if (d.getElementById('relicRow').hidden || !d.getElementById('relicRow').textContent.trim()) fail('relic row empty');
+  if (w.__md.run.relics[0] !== rid) fail('relic not kept');
 
   // give up → result
   d.getElementById('giveUpBtn').click(); d.getElementById('giveUpBtn').click();
@@ -101,8 +122,58 @@ for (const lang of ['ko', 'en']) {
   if (d.getElementById('resultSheet').hidden) fail('result did not open');
   const after = JSON.parse(w.localStorage.getItem('monomint.dungeon.v1'));
   if (after.run !== null || !after.best) fail('save after run end is wrong');
+  if (!/\d/.test(d.getElementById('resultBank').textContent)) fail('result shows no banked gold');
+  const banked = w.__md.save.bank;
+  if (!(banked > 0)) fail('bank did not grow: ' + banked);
   d.getElementById('homeBtn').click();
   if (d.getElementById('startScreen').hidden) fail('home did not show start');
+
+  // daily dungeon: 5 stages, try counted, separate best
+  const dailyBtn = d.getElementById('dailyBtn');
+  if (!/3/.test(dailyBtn.textContent)) fail('daily button should show 3 tries: ' + dailyBtn.textContent);
+  dailyBtn.click();
+  await sleep(20);
+  if (d.getElementById('battleScreen').hidden) fail('daily did not open');
+  if (d.getElementById('dailyTag').hidden) fail('daily tag hidden');
+  if (!/\/5/.test(d.getElementById('stageTag').textContent)) fail('daily stage tag should be /5: ' + d.getElementById('stageTag').textContent);
+  if (w.__md.run.atk !== 4) fail('daily must use base stats');
+  d.getElementById('giveUpBtn').click(); d.getElementById('giveUpBtn').click();
+  await sleep(20);
+  if (!/2/.test(d.getElementById('againBtn').textContent)) fail('daily again should show 2 left: ' + d.getElementById('againBtn').textContent);
+  const ds = JSON.parse(w.localStorage.getItem('monomint.dungeon.v1'));
+  if (ds.daily.tries !== 1 || ds.drun !== null) fail('daily save wrong');
+  d.getElementById('homeBtn').click();
+
+  // permanent upgrade
+  w.__md.save.bank = 100;
+  d.getElementById('metaBtn').click();
+  if (d.getElementById('metaSheet').hidden) fail('meta sheet did not open');
+  if (d.querySelectorAll('#metaList [data-meta]').length !== 6) fail('expected 6 permanent upgrades');
+  d.querySelector('#metaList [data-meta="atk"]').click();
+  if (w.__md.save.meta.atk !== 1 || w.__md.save.bank !== 80) fail('meta buy wrong: ' + JSON.stringify([w.__md.save.meta, w.__md.save.bank]));
+  key(w, d, 'Escape');
+  if (!d.getElementById('metaSheet').hidden) fail('Esc did not close meta sheet');
+
+  // codex
+  d.getElementById('codexBtn').click();
+  if (d.getElementById('codexSheet').hidden) fail('codex did not open');
+  if (d.querySelectorAll('#codexList .codex-row').length !== 10) fail('codex should list 10');
+  if (d.querySelectorAll('#codexList .codex-row:not(.is-unknown)').length < 2) fail('codex should show seen enemies');
+  d.getElementById('codexClose').click();
+  errors.forEach(e => fail('script error: ' + e));
+}
+
+{
+  console.log('v1 save upgrade');
+  const C = require(path.join(ROOT, 'core.js'));
+  const old = C.newRun(99);
+  old.v = 1; delete old.mode; delete old.lastStage; delete old.relics; delete old.goldPct; delete old.earned;
+  const { d, w, errors } = await open('index.html', 'ko', { v: 1, run: old, best: { stage: 4, score: 500, won: false }, sound: true });
+  if (!/스테이지 1/.test(d.getElementById('playBtn').textContent)) fail('v1 run not offered for resume');
+  d.getElementById('playBtn').click();
+  await sleep(20);
+  if (!w.__md.run || w.__md.run.v !== 2 || w.__md.run.lastStage !== 10) fail('v1 run not upgraded');
+  if (w.__md.save.best.score !== 500) fail('v1 best lost');
   errors.forEach(e => fail('script error: ' + e));
 }
 
@@ -112,14 +183,14 @@ for (const lang of ['ko', 'en']) {
   const banner = d.getElementById('enNotice');
   if (lang === 'en' && (!banner || banner.hidden)) fail('English banner missing');
   if (lang === 'ko' && banner && !banner.hidden) fail('English banner shown in Korean');
-  if (d.querySelectorAll('main h2').length !== 7) fail('guide should have 7 H2');
-  if (d.querySelectorAll('main table').length < 2) fail('guide should have 2+ tables');
-  if (d.querySelectorAll('main details').length !== 8) fail('guide should have 8 FAQ');
+  if (d.querySelectorAll('main h2').length !== 8) fail('guide should have 8 H2');
+  if (d.querySelectorAll('main table').length < 4) fail('guide should have 4+ tables');
+  if (d.querySelectorAll('main details').length !== 10) fail('guide should have 10 FAQ');
   const chars = d.querySelector('main').textContent.replace(/\s+/g, '').length;
   if (chars < 2500) fail('guide text too short: ' + chars);
   const ld = JSON.parse(d.querySelector('script[type="application/ld+json"]').textContent);
   const faq = ld['@graph'].find(x => x['@type'] === 'FAQPage');
-  if (!faq || faq.mainEntity.length !== 8) fail('FAQPage JSON-LD should have 8 questions');
+  if (!faq || faq.mainEntity.length !== 10) fail('FAQPage JSON-LD should have 10 questions');
   errors.forEach(e => fail('script error: ' + e));
 }
 console.log(fails ? `smoke: ${fails} failure(s)` : 'smoke: all checks passed');
