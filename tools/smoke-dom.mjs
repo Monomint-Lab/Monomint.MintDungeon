@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Mint Dungeon — DOM smoke test without a real browser (no layout).
-   Usage: NODE_PATH=<dir with jsdom> node tools/smoke-dom.mjs
+   Usage: npm ci && node tools/smoke-dom.mjs  (jsdom pinned to 26 in package.json;
+   jsdom 31.x has no ResourceLoader)
    Plays a turn by keyboard, opens the shop, picks a relic, ends a run,
    plays the daily dungeon, buys a permanent upgrade, opens the codex,
    upgrades a v1 save, switches language, and loads guide.html — failing on
