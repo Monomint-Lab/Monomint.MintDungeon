@@ -1,4 +1,4 @@
-/* 민트 던전 — v1.0.0
+/* 민트 던전 — v1.1.0
    MonoMint chrome: deep charcoal, one mint accent, coral for harm.
    Colour, type and shell tokens come from assets/brand.css.
    Symbol colours (game only): sword coral, shield blue, potion mint,
@@ -22,7 +22,7 @@
   --c-h: #38f2c7;
   --c-m: #b79bff;
   --c-c: #ffd76a;
-  --board: min(100%, 420px, calc(100dvh - 340px));
+  --board: min(100%, 420px, calc(100dvh - 362px));
 }
 
 html, body { min-height: 100%; }
@@ -254,6 +254,37 @@ button { font: inherit; }
   font-size: 13px; color: var(--ink); text-align: center; transition: opacity .2s, transform .2s;
 }
 .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- Phase 2: daily, vault, relics, codex ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.daily { width: 100%; max-width: 360px; display: grid; gap: 4px; }
+.daily-btn { border-color: rgba(255, 215, 106, .5); color: var(--gold); }
+.daily-btn:disabled { opacity: .45; cursor: not-allowed; }
+.daily-line { margin: 0; font-size: 12.5px; color: var(--dim); text-align: center; font-variant-numeric: tabular-nums; }
+.start-more { width: 100%; max-width: 360px; }
+.codex-done { font-size: 11px; font-weight: 900; letter-spacing: .12em; padding: 3px 10px; border-radius: 999px; background: var(--mint); color: var(--mint-ink); }
+.daily-tag { font-size: 10px; font-weight: 900; letter-spacing: .06em; padding: 1px 6px; border-radius: 999px; background: rgba(255, 215, 106, .14); color: var(--gold); }
+.relic-row { margin: 6px 0 0; display: flex; gap: 6px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+.relic-row::-webkit-scrollbar { display: none; }
+.relic-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 8px; border-radius: 999px; border: 1px solid rgba(56, 242, 199, .35); font-size: 11.5px; color: var(--ink); }
+.relic-chip svg { width: 12px; height: 12px; color: var(--mint); }
+.relic-ico { color: var(--mint); }
+.meta-list, .codex-list { display: grid; gap: 8px; text-align: left; }
+.meta-row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px; border-radius: 14px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, .03); }
+.meta-row .lv { font-size: 11.5px; color: var(--dim); font-weight: 700; font-variant-numeric: tabular-nums; }
+.meta-buy { min-height: 44px; min-width: 72px; padding: 0 12px; font-variant-numeric: tabular-nums; }
+.meta-buy:disabled { opacity: .4; cursor: not-allowed; }
+.panel--tall { max-width: 480px; }
+.codex-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; border: 1px solid var(--line-2); }
+.codex-row.is-unknown { opacity: .55; }
+.codex-art { width: 44px; height: 44px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 10px; background: rgba(255, 255, 255, .04); font-weight: 900; color: var(--dim); }
+.codex-art svg { width: 40px; height: 40px; }
+.codex-txt { flex: 1 1 auto; display: grid; gap: 2px; }
+.codex-txt b { font-size: 14px; }
+.codex-txt span { font-size: 12px; color: var(--dim); }
+.codex-txt .codex-tip { color: var(--mint); }
+.codex-kills { font-size: 12px; color: var(--gold); font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.result-bank { color: var(--mint); }
 
 .foot { margin-top: 6px; }
 .ad-slot { width: 100%; min-height: 0; }

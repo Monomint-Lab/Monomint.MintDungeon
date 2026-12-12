@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#060809">
-<meta name="description" content="민트 던전 가이드 — 한 붓 긋기 규칙, 길이 배율과 연쇄, 적 10종의 특성과 대응법, 스킬·강화 고르는 법, 초반 공략과 자주 묻는 질문을 한 페이지에 정리했습니다.">
+<meta name="description" content="민트 던전 가이드 — 한 붓 긋기 규칙, 길이 배율과 연쇄, 적 10종의 특성과 대응법, 스킬·강화 고르는 법, 오늘의 던전·영구 강화·유물·도감, 초반 공략과 자주 묻는 질문을 한 페이지에 정리했습니다.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="MonoMint">
 <meta property="og:locale" content="ko_KR">
@@ -38,6 +38,8 @@
     { "@type": "Question", "name": "골드는 언제 들어오나요?", "acceptedAnswer": { "@type": "Answer", "text": "동전 심볼로 모은 골드와 적이 주는 골드는 스테이지를 클리어할 때 함께 들어옵니다. 그 골드로 다음 스테이지 전에 강화 하나를 사거나, 무료로 HP 30%를 회복할 수 있습니다." } },
     { "@type": "Question", "name": "앱을 닫아도 이어서 할 수 있나요?", "acceptedAnswer": { "@type": "Answer", "text": "네. 매 턴이 끝날 때 진행 상황을 이 브라우저에 저장합니다. 같은 기기·같은 브라우저로 다시 열면 시작 화면에서 이어하기를 고를 수 있습니다. 서버에는 아무것도 보내지 않습니다." } },
     { "@type": "Question", "name": "돈을 내야 하거나 광고를 봐야 하나요?", "acceptedAnswer": { "@type": "Answer", "text": "아니요. 무료이고 결제나 로그인이 없습니다. 보상형 광고처럼 광고를 봐야 진행되는 구조도 없습니다. 사이트 운영을 위한 일반 광고가 페이지에 보일 수는 있습니다." } },
+    { "@type": "Question", "name": "오늘의 던전은 다른 사람과 순위를 비교하나요?", "acceptedAnswer": { "@type": "Answer", "text": "아직은 아닙니다. 판은 날짜만으로 정해져서 친구와 같은 날 같은 판을 하고 결과 복사로 점수를 비교할 수는 있지만, 순위표는 없습니다. 기록은 이 기기에만 저장됩니다." } },
+    { "@type": "Question", "name": "영구 강화는 오늘의 던전에도 적용되나요?", "acceptedAnswer": { "@type": "Answer", "text": "아니요. 오늘의 던전은 누구나 같은 조건에서 하도록 기본 능력치로 시작합니다. 영구 강화는 일반 모험에만 적용되고, 오늘의 던전에서 번 골드도 금고에 들어갑니다." } },
     { "@type": "Question", "name": "몇 스테이지까지 가면 잘한 건가요?", "acceptedAnswer": { "@type": "Answer", "text": "처음 10분 안에 스테이지 3~5에 닿는 것을 기준으로 맞췄습니다. 스테이지 5의 보스 미로지기를 넘기면 충분히 잘한 판이고, 스테이지 10의 민트 크라운까지 쓰러뜨리면 던전 클리어입니다." } }
    ]
   }
@@ -52,9 +54,9 @@
   gtag('js', new Date());
   gtag('config', 'G-SLP33NQ8TS');
 </script>
-<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.0.0">
-<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.0.0">
-<link rel="stylesheet" href="assets/brand.css?v=1.0.0">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.1.0">
+<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.1.0">
+<link rel="stylesheet" href="assets/brand.css?v=1.1.0">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   body {
@@ -115,7 +117,7 @@
       </span>
     </a>
     <div class="mm-top-right">
-      <span class="mm-pill">v1.0.0</span>
+      <span class="mm-pill">v1.1.0</span>
       <a class="mm-navlink mm-navlink--mint" href="./">지금 플레이</a>
     </div>
   </div>
@@ -218,7 +220,45 @@
   </section>
 
   <section>
-    <h2 class="mm-h2">07 · 자주 묻는 질문</h2>
+    <h2 class="mm-h2">07 · 오늘의 던전, 영구 강화, 유물, 도감</h2>
+    <div class="card">
+      <p><b>오늘의 던전</b>은 날짜로 판이 정해지는 5스테이지 던전입니다. 같은 날에는 누구나 같은 판과 같은 적을 만나고, 하루에 3번 도전할 수 있습니다. 영구 강화는 적용되지 않아 모두 같은 능력치로 시작합니다. 그날 처음 클리어하면 번 골드가 두 배로 금고에 들어갑니다. 기록은 이 기기에만 남고 서버로 보내지 않습니다.</p>
+      <p><b>금고와 영구 강화</b> — 모험에서 스테이지를 클리어하며 번 골드는 모험이 끝나도 금고에 남습니다. 상점에서 쓴 골드도, 포기한 판의 골드도 클리어 때 받은 만큼은 남습니다. 금고 골드로 6가지 영구 강화를 각각 10레벨까지 올릴 수 있고, 가격은 20G에서 시작해 레벨마다 약 1.35배씩 오릅니다.</p>
+      <table>
+        <thead><tr><th>영구 강화</th><th>레벨당 효과 (최대)</th></tr></thead>
+        <tbody>
+          <tr><td>검술</td><td>2레벨마다 ATK +1 (+5)</td></tr>
+          <tr><td>방패술</td><td>2레벨마다 DEF +1 (+5)</td></tr>
+          <tr><td>체력 단련</td><td>최대 HP +5 (+50)</td></tr>
+          <tr><td>약초학</td><td>3레벨마다 HEAL +1 (+3)</td></tr>
+          <tr><td>명상</td><td>시작 MP +1 (+10)</td></tr>
+          <tr><td>흥정술</td><td>클리어 골드 +10% (+100%)</td></tr>
+        </tbody>
+      </table>
+      <p><b>유물</b>은 스테이지 3·6·9를 클리어하면 3개 중 하나를 고르는 그 판 전용 보너스입니다. 한 판에 같은 유물은 다시 나오지 않습니다.</p>
+      <table>
+        <thead><tr><th>유물</th><th>효과</th></tr></thead>
+        <tbody>
+          <tr><td>첫 칼날 인장</td><td>스테이지마다 첫 한 붓의 피해 ×2</td></tr>
+          <tr><td>이끼 방패끈</td><td>쓰고 남은 방어도를 최대 5까지 다음 턴으로</td></tr>
+          <tr><td>넘치는 물병</td><td>최대 HP를 넘는 회복은 방어도로</td></tr>
+          <tr><td>메아리 종</td><td>자동 연쇄 효과 50% → 75%</td></tr>
+          <tr><td>무거운 주머니</td><td>동전 2배, 대신 HEAL −1</td></tr>
+          <tr><td>보스 나팔</td><td>보스 스테이지 시작 MP +5</td></tr>
+          <tr><td>숫돌 조각</td><td>검 5칸 이상이면 피해 +5</td></tr>
+          <tr><td>고요한 촛대</td><td>모든 스킬 MP −1</td></tr>
+          <tr><td>두꺼운 약병</td><td>무료 회복 30% → 45%</td></tr>
+          <tr><td>작은 샘</td><td>적 턴이 끝날 때마다 MP +1</td></tr>
+          <tr><td>해독 연고</td><td>중독·화상 피해 턴당 −1</td></tr>
+          <tr><td>상인의 저울</td><td>상점 강화 가격 −5G</td></tr>
+        </tbody>
+      </table>
+      <p><b>몬스터 도감</b>은 만난 적과 처치 수, 특성과 공략 팁을 모아 둡니다. 처음 보는 적은 물음표로 가려져 있고, 10종을 모두 쓰러뜨리면 시작 화면에 <b>도감 완성</b> 표시가 붙습니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="mm-h2">08 · 자주 묻는 질문</h2>
     <details><summary>대각선으로도 이을 수 있나요?</summary><p>아니요. 상하좌우로 맞닿은 칸만 이어집니다. 대각선 이동은 받지 않고, 한 번 지난 칸으로 다시 돌아갈 수도 없습니다. 바로 앞 칸으로 되돌아가면 마지막 칸만 취소됩니다.</p></details>
     <details><summary>다른 심볼이 섞인 선은 어떻게 되나요?</summary><p>한 선 안에서 같은 심볼이 3칸 이상 이어진 구간만 발동합니다. 예를 들어 검 3칸 뒤에 방패 3칸을 이으면 두 구간이 동시에 발동해 1.1배 보너스를 받고, 3칸이 안 되는 구간은 판에 그대로 남습니다.</p></details>
     <details><summary>적의 다음 공격 숫자는 정확한가요?</summary><p>네. 표시된 숫자가 다음 적 턴의 공격력입니다. 내 방어도가 그 숫자보다 크거나 같으면 피해를 받지 않습니다. 중독·화상 같은 지속 피해는 방어도와 상관없이 따로 들어옵니다.</p></details>
@@ -226,6 +266,8 @@
     <details><summary>골드는 언제 들어오나요?</summary><p>동전 심볼로 모은 골드와 적이 주는 골드는 스테이지를 클리어할 때 함께 들어옵니다. 그 골드로 다음 스테이지 전에 강화 하나를 사거나, 무료로 HP 30%를 회복할 수 있습니다.</p></details>
     <details><summary>앱을 닫아도 이어서 할 수 있나요?</summary><p>네. 매 턴이 끝날 때 진행 상황을 이 브라우저에 저장합니다. 같은 기기·같은 브라우저로 다시 열면 시작 화면에서 이어하기를 고를 수 있습니다. 서버에는 아무것도 보내지 않습니다.</p></details>
     <details><summary>돈을 내야 하거나 광고를 봐야 하나요?</summary><p>아니요. 무료이고 결제나 로그인이 없습니다. 보상형 광고처럼 광고를 봐야 진행되는 구조도 없습니다. 사이트 운영을 위한 일반 광고가 페이지에 보일 수는 있습니다.</p></details>
+    <details><summary>오늘의 던전은 다른 사람과 순위를 비교하나요?</summary><p>아직은 아닙니다. 판은 날짜만으로 정해져서 친구와 같은 날 같은 판을 하고 결과 복사로 점수를 비교할 수는 있지만, 순위표는 없습니다. 기록은 이 기기에만 저장됩니다.</p></details>
+    <details><summary>영구 강화는 오늘의 던전에도 적용되나요?</summary><p>아니요. 오늘의 던전은 누구나 같은 조건에서 하도록 기본 능력치로 시작합니다. 영구 강화는 일반 모험에만 적용되고, 오늘의 던전에서 번 골드도 금고에 들어갑니다.</p></details>
     <details><summary>몇 스테이지까지 가면 잘한 건가요?</summary><p>처음 10분 안에 스테이지 3~5에 닿는 것을 기준으로 맞췄습니다. 스테이지 5의 보스 미로지기를 넘기면 충분히 잘한 판이고, 스테이지 10의 민트 크라운까지 쓰러뜨리면 던전 클리어입니다.</p></details>
   </section>
 
@@ -236,7 +278,7 @@
 
 <footer class="mm-foot">
   <p class="mm-foot-line"><b>MonoMint</b> — 100% 오리지널 코드 · 서버 없음 · 개인정보 수집 없음</p>
-  <p class="mm-foot-note">민트 던전 GUIDE v1.0.0 · 기록은 기기에만 저장됩니다.</p>
+  <p class="mm-foot-note">민트 던전 GUIDE v1.1.0 · 기록은 기기에만 저장됩니다.</p>
   <p class="mm-foot-links">
     <a href="https://monomint-lab.github.io/Monomint.Web-Arcade/privacy.html">개인정보처리방침</a>
     <span aria-hidden="true">·</span>
@@ -246,7 +288,7 @@
   </p>
 </footer>
 
-<script src="assets/i18n.js?v=1.0.0"></script>
+<script src="assets/i18n.js?v=1.1.0"></script>
 <script>
   /* English visitors land here from the game's English UI; say so plainly
      instead of letting them guess why the page is Korean. */

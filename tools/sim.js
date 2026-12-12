@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Mint Dungeon — balance simulation with a simple greedy bot.
-   Usage: node tools/sim.js [runs=200] [seedBase=1]
+   Usage: node tools/sim.js [runs=200] [seedBase=1] [metaLevel=0] [mode=normal|daily]
+   metaLevel sets every permanent upgrade to that level (0-10).
    The bot is not a strong player; it picks the best single-symbol stroke it
    can find (DFS, length ≤ 8) and uses skills by simple rules. Treat its
    numbers as a lower bound for a careful human. */
@@ -9,6 +10,9 @@ const C = require('../core.js');
 
 const RUNS = +process.argv[2] || 200;
 const BASE = +process.argv[3] || 1;
+const META_LV = Math.max(0, Math.min(10, +process.argv[4] || 0));
+const MODE = process.argv[5] === 'daily' ? 'daily' : 'normal';
+const META = Object.fromEntries(C.META.map(id => [id, META_LV]));
 const SECONDS_PER_TURN = 5; // rough human pace: look, drag, watch the enemy hit
 
 function neighbours(i) {
@@ -48,9 +52,10 @@ function value(run, path) {
 
 function botTurn(run) {
   const it = C.intent(run);
-  if (run.mp >= 6 && run.enemy.hp <= run.atk * 6) C.castSkill(run, 'strike');
-  else if (run.mp >= 8 && run.hp < run.maxHp * 0.4) C.castSkill(run, 'cleanse');
-  else if (run.mp >= 6 && it.dmg >= run.hp * 0.35) C.castSkill(run, 'barrier');
+  const cost = id => C.skillCost(run, id);
+  if (run.mp >= cost('strike') && run.enemy.hp <= run.atk * 6) C.castSkill(run, 'strike');
+  else if (run.mp >= cost('cleanse') && run.hp < run.maxHp * 0.4) C.castSkill(run, 'cleanse');
+  else if (run.mp >= cost('barrier') && it.dmg >= run.hp * 0.35) C.castSkill(run, 'barrier');
   else if (run.mp >= 10) C.castSkill(run, 'strike');
   if (run.phase !== 'battle') return;
   let best = null, bestV = -1;
@@ -70,16 +75,24 @@ function shop(run) {
   const order = ['atk', 'hp', 'def', 'heal', 'mana'];
   if (run.hp < run.maxHp * 0.45) { C.choose(run, 'rest'); return; }
   for (const id of order) {
-    if (run.offers.includes(id) && run.gold >= C.upgradeCost(id)) { C.choose(run, id); return; }
+    if (run.offers.includes(id) && run.gold >= C.upgradeCost(id, run)) { C.choose(run, id); return; }
   }
   C.choose(run, 'rest');
 }
 
+/* relic preference: a fixed order, first one on offer */
+const RELIC_ORDER = ['opener', 'echo', 'moss', 'spring', 'edge', 'herald', 'focus', 'spill', 'vial', 'salve', 'haggle', 'purse'];
+function relic(run) {
+  const id = RELIC_ORDER.find(x => run.relicOffers.includes(x));
+  C.pickRelic(run, id);
+}
+
 const reached = Array(12).fill(0);
+let earnedTotal = 0;
 let wins = 0, turnsTotal = 0, scoreTotal = 0;
 const turnsToStage3 = [], turnsToStage5 = [];
 for (let k = 0; k < RUNS; k++) {
-  const run = C.newRun(BASE + k * 7919);
+  const run = C.newRun(BASE + k * 7919, { meta: META, mode: MODE });
   let guard = 0;
   while (run.phase !== 'over' && guard++ < 2000) {
     if (run.phase === 'battle') {
@@ -87,7 +100,9 @@ for (let k = 0; k < RUNS; k++) {
       if (run.stage >= 3 && turnsToStage3.length === k) turnsToStage3.push(run.turns);
       if (run.stage >= 5 && turnsToStage5.length <= k && turnsToStage5[k] === undefined) turnsToStage5[k] = run.turns;
     } else if (run.phase === 'shop') shop(run);
+    else if (run.phase === 'relic') relic(run);
   }
+  earnedTotal += run.result.earned;
   const stage = run.result.won ? 11 : run.result.stage;
   reached[stage]++;
   if (run.result.won) wins++;
@@ -96,10 +111,11 @@ for (let k = 0; k < RUNS; k++) {
 
 const pct = n => (100 * n / RUNS).toFixed(1) + '%';
 const median = a => { const s = a.filter(x => x !== undefined).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
-console.log(`Mint Dungeon sim — ${RUNS} runs, core v${C.VERSION}`);
+console.log(`Mint Dungeon sim — ${RUNS} runs, core v${C.VERSION}, mode ${MODE}, permanent upgrades Lv ${META_LV}`);
 console.log('died at stage (11 = cleared):');
 for (let s = 1; s <= 11; s++) if (reached[s]) console.log(`  ${String(s).padStart(2)}: ${String(reached[s]).padStart(4)}  ${pct(reached[s])}`);
 console.log(`clear rate: ${pct(wins)}`);
 console.log(`avg turns/run: ${(turnsTotal / RUNS).toFixed(1)} (~${(turnsTotal / RUNS * SECONDS_PER_TURN / 60).toFixed(1)} min at ${SECONDS_PER_TURN}s/turn)`);
 console.log(`median turns to reach stage 3: ${median(turnsToStage3)}, stage 5: ${median(turnsToStage5)}`);
 console.log(`avg score: ${(scoreTotal / RUNS).toFixed(0)}`);
+console.log(`avg gold banked per run: ${(earnedTotal / RUNS).toFixed(0)}`);
