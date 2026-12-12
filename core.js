@@ -1,4 +1,4 @@
-/* Mint Dungeon — core rules (v1.2.0)
+/* Mint Dungeon — core rules (v1.3.0)
    ---------------------------------------------------------------------------
    Pure game logic: no DOM, no timers, no storage. The page (game.js) and the
    Node tests (tests/core.test.js) both run this same file, so what the tests
@@ -18,7 +18,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var W = 6, H = 6, N = W * H;
   var SYMBOLS = ['s', 'b', 'h', 'm', 'c'];
   var LAST_STAGE = 20;       // Phase 2b: stages 11-20 (v1.0-1.1 ended at 10)
@@ -26,14 +26,14 @@
   var BOSS_STAGES = [5, 10, 15, 20];
 
   /* ---------- Phase 2b: difficulty (normal runs only; daily is always 'normal') ----------
-     hp scales enemy HP, gold scales gold from clears (and so the bank),
+     hp scales enemy HP, atk scales enemy base ATK (v1.3.0: easy −15%), gold scales gold from clears (and so the bank),
      score scales the final score. */
   var REGEN = 0.02;    // hydra heals this share of max HP each turn
   var DIFFS = ['easy', 'normal', 'hard'];
   var DIFF = {
-    easy:   { hp: 0.75, gold: 0.75, score: 1 },
-    normal: { hp: 1,    gold: 1,    score: 1 },
-    hard:   { hp: 1.3,  gold: 1,    score: 1.5 }
+    easy:   { hp: 0.75, atk: 0.85, gold: 0.75, score: 1 },
+    normal: { hp: 1,    atk: 1,    gold: 1,    score: 1 },
+    hard:   { hp: 1.3,  atk: 1,    gold: 1,    score: 1.5 }
   };
   function diffOf(run) { return DIFF[run && run.diff] ? run.diff : 'normal'; }
   var MP_MAX = 10;
@@ -329,6 +329,7 @@
     var gold = 8 + 4 * (stage - 1);
     if (isBoss(stage)) { hp = Math.round(hp * BOSS_HP); atk = Math.round(atk * 1.4); gold *= 3; }
     hp = Math.max(1, Math.round(hp * d.hp));
+    atk = Math.max(1, Math.round(atk * d.atk));
     var tag = STAGE_PLAN[stage] || 'slime';
     var e = kindOf(tag.replace('*', ''));
     return {

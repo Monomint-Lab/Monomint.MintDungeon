@@ -1,6 +1,6 @@
 # 민트 던전 · Mint Dungeon (MonoMint NO.09)
 
-같은 심볼을 **한 붓으로 이어** 공격·방어·회복을 하고, 적이 예고한 다음 공격을 보고 칠지 막을지 정하며 10개 스테이지를 내려가는 턴제 퍼즐 던전 RPG입니다.
+같은 심볼을 **한 붓으로 이어** 공격·방어·회복을 하고, 적이 예고한 다음 공격을 보고 칠지 막을지 정하며 20개 스테이지를 내려가는 턴제 퍼즐 던전 RPG입니다.
 
 - 무료 · 설치 없음 · 로그인 없음 · 결제 없음
 - 모바일 한 손(드래그·탭) + PC(마우스·키보드 방향키/Enter, 스킬 1·2·3)
@@ -9,6 +9,7 @@
 - KO/EN 전환 (가이드는 한국어)
 - 오늘의 던전(날짜 시드 5스테이지, 하루 3번) · 금고와 영구 강화 6종 · 유물 12종 · 몬스터 도감 (v1.1.0)
 - 스테이지 20(보스 5·10·15·20, 적 14종) · 난이도 3단 순한 민트/기본/진한 민트 (v1.2.0)
+- 오프라인 캐시(https에서 설치·북마크 플레이) · itch.io 업로드용 ZIP 빌드 (v1.3.0)
 
 설계: [`docs/GDD.md`](docs/GDD.md) · 변경 기록: [`CHANGELOG.md`](CHANGELOG.md)
 
@@ -32,6 +33,7 @@ node tools/sim.js 200 1 10 normal easy  # 영구 강화 최대 + 순한 민트
 npm ci                               # jsdom 26 설치 (package.json에 고정)
 node tools/smoke-dom.mjs             # 브라우저 없이 화면 흐름 스모크
 node tools/qa.mjs                    # Playwright 실브라우저 QA (390/320/1280 × KO/EN)
+node tools/build-itch.mjs            # itch.io 업로드용 ZIP → dist/ (업로드는 직접)
 ```
 
 ## 파일
@@ -43,6 +45,9 @@ node tools/qa.mjs                    # Playwright 실브라우저 QA (390/320/12
 | `i18n.js` | KO/EN 사전 (`assets/i18n.js`보다 먼저 로드) |
 | `index.html`, `style.css` | 게임 화면 |
 | `guide.html` | 가이드·공략·FAQ |
+| `sw.js` | 오프라인 캐시 (https 최상위 창에서만 등록) |
+| `manifest.webmanifest` | 홈 화면 추가용 앱 정보 |
+| `docs/itch.md` | itch.io 페이지 초안 |
 | `assets/` | MonoMint 공용 brand.css·i18n.js·아이콘 (Web-Arcade에서 복사) |
 
 ## 원칙

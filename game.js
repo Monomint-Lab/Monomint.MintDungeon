@@ -1,4 +1,4 @@
-/* 민트 던전 — UI, input, sound, save. v1.2.0
+/* 민트 던전 — UI, input, sound, save. v1.3.0
    Rules live in core.js (window.MDCore); this file only shows them.
    Storage: localStorage only (monomint.dungeon.v1). No server, no login. */
 (function () {
@@ -895,11 +895,24 @@
     });
 
     if (ADS_ENABLED) { /* Phase 4: fill [data-ad-slot] after approval. */ }
+    registerOffline();
 
     rollDay();
     persist();
     showStart();
     track('app_start', { lang: I ? I.lang : 'ko', resume: !!save.run });
+  }
+
+  /* v1.3.0: offline copy for installed / bookmarked play. Only on https (or
+     localhost) and only at the top level, so embeds such as itch.io skip it. */
+  function registerOffline() {
+    try {
+      if (!('serviceWorker' in navigator)) return;
+      var host = location.hostname;
+      if (location.protocol !== 'https:' && host !== 'localhost' && host !== '127.0.0.1') return;
+      if (window.top !== window.self) return;
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    } catch (e) { /* a blocked frame check or old browser: play online only */ }
   }
 
   function closeSheets() {
