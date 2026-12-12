@@ -1,8 +1,11 @@
 #!/usr/bin/env node
-/* Mint Dungeon — itch.io HTML5 package (v1.4.0).
+/* Mint Dungeon — itch.io HTML5 package (v1.5.0).
    Usage: node tools/build-itch.mjs [outDir=dist]
    Writes dist/mint-dungeon-itch-v<version>.zip with index.html at the root,
    as itch.io asks for HTML5 uploads. Uses only Node built-ins (no zip tool).
+   v1.5.0: also writes dist/release-notes-v<version>.md (the matching
+   CHANGELOG section) and dist/SHA256SUMS, and stops if index.html loads a
+   local script or stylesheet that the package leaves out.
 
    What changes in the package (the site files in the repo stay as they are):
    - The AdSense loader is removed. Ads are approved for the MonoMint site
@@ -14,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
@@ -23,7 +27,7 @@ const VERSION = require(path.join(ROOT, 'core.js')).VERSION;
 const OUT_DIR = path.resolve(ROOT, process.argv[2] || 'dist');
 
 const FILES = [
-  'index.html', 'guide.html', 'style.css', 'i18n.js', 'core.js', 'game.js', 'LICENSE',
+  'index.html', 'guide.html', 'style.css', 'i18n.js', 'core.js', 'sfx.js', 'game.js', 'LICENSE',
   'assets/brand.css', 'assets/i18n.js', 'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png'
 ];
 
@@ -82,6 +86,40 @@ export function makeZip(entries) {
   return Buffer.concat([...locals, ...centrals, end]);
 }
 
+/* Local files the page loads (script src / stylesheet href), without ?v= */
+export function localRefs(html) {
+  const out = [];
+  const re = /<(?:script[^>]+src|link[^>]+rel="stylesheet"[^>]+href)="([^"]+)"/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const ref = m[1];
+    if (/^(https?:)?\/\//.test(ref)) continue;
+    out.push(ref.split('?')[0]);
+  }
+  return out;
+}
+export function missingFiles(entries) {
+  const names = new Set(entries.map(e => e.name));
+  const missing = [];
+  for (const e of entries) {
+    if (!e.name.endsWith('.html')) continue;
+    for (const ref of localRefs(e.data.toString('utf8'))) if (!names.has(ref)) missing.push(e.name + ' → ' + ref);
+  }
+  return missing;
+}
+
+/* The CHANGELOG section for one version: from its "## [x.y.z]" (or "## x.y.z")
+   heading up to the next "## " heading. */
+export function releaseNotes(version, changelog) {
+  const lines = changelog.split(/\r?\n/);
+  const head = new RegExp('^##\\s+\\[?v?' + version.replace(/\./g, '\\.') + '\\]?(\\s|$)');
+  const start = lines.findIndex(l => head.test(l));
+  if (start < 0) return '';
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) if (/^##\s/.test(lines[i])) { end = i; break; }
+  return lines.slice(start, end).join('\n').trim() + '\n';
+}
+
 export function buildEntries() {
   return FILES.map(name => {
     let data = fs.readFileSync(path.join(ROOT, name));
@@ -98,10 +136,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.error('build-itch: ad or manifest tag left in ' + e.name); process.exit(1);
     }
   }
+  const missing = missingFiles(entries);
+  if (missing.length) { console.error('build-itch: the package leaves out ' + missing.join(', ')); process.exit(1); }
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  const file = path.join(OUT_DIR, `mint-dungeon-itch-v${VERSION}.zip`);
+  const base = `mint-dungeon-itch-v${VERSION}.zip`;
+  const file = path.join(OUT_DIR, base);
   const zip = makeZip(entries);
   fs.writeFileSync(file, zip);
+  const sha = crypto.createHash('sha256').update(zip).digest('hex');
+  fs.writeFileSync(path.join(OUT_DIR, 'SHA256SUMS'), `${sha}  ${base}\n`);
+  const notes = releaseNotes(VERSION, fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8'));
+  if (!notes) { console.error(`build-itch: CHANGELOG.md has no section for ${VERSION}`); process.exit(1); }
+  fs.writeFileSync(path.join(OUT_DIR, `release-notes-v${VERSION}.md`), notes);
   const raw = entries.reduce((a, e) => a + e.data.length, 0);
   console.log(`build-itch: ${entries.length} files, ${(raw / 1024).toFixed(1)} KB → ${path.relative(ROOT, file)} (${(zip.length / 1024).toFixed(1)} KB)`);
+  console.log(`build-itch: sha256 ${sha}`);
+  console.log(`build-itch: release notes → ${path.relative(ROOT, path.join(OUT_DIR, `release-notes-v${VERSION}.md`))}`);
 }

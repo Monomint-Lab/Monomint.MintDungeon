@@ -150,11 +150,12 @@ HP 100 · ATK 4 · DEF 3 · HEAL 3 · MP 0/10 · 골드 0
 | 파일 | 역할 |
 | --- | --- |
 | `core.js` | 규칙·수치·시드·적 AI (UMD) |
-| `game.js` | 화면·입력·Web Audio·저장·GA4·광고 훅 |
+| `game.js` | 화면·입력·저장·업적 카운터·GA4·광고 훅 |
+| `sfx.js` | 칩튠 효과음 엔진 `MDSfx` (Web Audio) |
 | `i18n.js` | KO/EN 사전 |
 | `index.html` / `style.css` | 게임 화면 |
 | `guide.html` | 한국어 가이드(H2 9개, 표 6개, FAQ 11 + FAQPage JSON-LD) |
-| `tests/core.test.js`, `tests/phase2.test.js`, `tests/phase2b.test.js`, `tests/phase4.test.js`, `tests/polish.test.js` | `node --test tests/*.test.js` |
+| `tests/core.test.js`, `tests/phase2.test.js`, `tests/phase2b.test.js`, `tests/phase4.test.js`, `tests/polish.test.js`, `tests/bosses.test.js`, `tests/sfx.test.js`, `tests/release.test.js` | `node --test tests/*.test.js` |
 | `tools/sim.js` | 밸런스 시뮬레이션 |
 | `sw.js` | 오프라인 캐시 (v1.3.0) |
 | `tools/build-itch.mjs` | itch.io 업로드용 ZIP 만들기 (v1.3.0) |
@@ -352,3 +353,43 @@ v1 저장(Phase 1)은 `core.upgradeRun`으로 필드를 채워 그대로 이어�
 - [`docs/itch.md`](itch.md) 전면 개정: 영어 본문·짧은 소개 3개·태그 10개·스크린샷 순서·커버·테마 색·Devlog 초안·공개 전 점검표.
 - `tools/shots.mjs`: 390×844 6장 + 1280×720 1장 + 커버 후보(630×500 비율). 외부 요청은 막고 찍음. 이 작업 환경에는 Chromium이 없어 실행은 로컬에서.
 - AI 사용 표기·커버 선택·업로드·공개는 대표 몫.
+
+## 17. 보스전 3종 · 업적 20개 · 칩튠 · itch.io 릴리즈 (v1.5.0)
+
+### 17-1. 새 보스 3종
+스테이지 5·10·15는 모험 시드(`fnv1a(seed:boss:stage) & 1`)로 원래 보스 또는 새 보스가 나옵니다. 같은 시드면 같은 보스라 오늘의 던전도 모두 같은 보스를 만납니다. `newRun(seed, {bosses:'old'|'new'})`로 고정(테스트·시뮬).
+
+| 스테이지 | 보스 | 규칙 | 대응 |
+| --- | --- | --- | --- |
+| 5 | 늪 어미 `brood` | 3턴마다(HP 50% 이하 2턴마다) 공격 뒤 빈 칸 2개에 알(3턴 잠김). 남은 잠긴 칸 하나마다 공격 +2 | 알 사이로 넓게, 알이 쌓이기 전에 몰아치기 |
+| 10 | 폭풍 사제 `charge` (HP ×0.85) | 4턴마다(50% 이하 3턴마다) 번개 ×2.0. 그 사이 플레이어 턴에 최대 HP의 8% 이상 주면 깨져서 원래 공격의 절반(÷2×0.5)만 | 미리보기 「번개 깨기」 붓, 못 깨면 방패 |
+| 15 | 푸른·붉은 파수꾼 `twin` (HP ×0.65) | 0이 되면 한 번 HP 50%로 부활(붉은 파수꾼), ATK +2, 2턴마다 ×1.5 | 첫 쓰러뜨림 전에 MP·방벽 비축 |
+
+봇 시뮬레이션(`node tools/sim.js 200 1 <Lv> normal <diff> old|new`, 원래 보스 → 새 보스):
+
+| 조건 | 원래 | 새 |
+| --- | --- | --- |
+| Lv 0, 스테이지 5 사망 비율 | 82.3% | 80.5% |
+| Lv 5, 스테이지 5 사망 비율 | 19.5% | 18.0% |
+| Lv 10, 스테이지 10 사망 비율 | 55% | 59.3% |
+| Lv 10, 스테이지 15 보스 앞 사망 비율(도달 기준) | 약 75% | 약 77% |
+| Lv 10 순한 민트 클리어 | 19.8% | 19.0% |
+
+테스트(`tests/bosses.test.js`)는 같은 조건에서 차이 0.12 이하를 지킵니다. 봇은 사람보다 번개 깨기를 덜 노리므로 실제 체감은 실기 확인 필요.
+
+### 17-2. 업적 20개
+`MDCore.ACHIEVEMENTS`(id·stat·goal)와 `achievementsFor(stats)`·`achievementProgress`. 저장에는 `stats`(평생 카운터)와 `ach`(`{id: 'YYYY-MM-DD'}`)만 추가, 키·버전 그대로. 보상·재화 없음(기록만). 예전 저장은 도감 처치 수·최고 기록·영구 강화로 이미 이룬 업적을 알림 없이 채움.
+
+카운터: kills·bossKills·deepest(일반 모험)·wins·winsHard·dailyWins·maxStroke·maxChains·maxHit·perfect(강타·번개를 방어만으로 0 피해)·flawless(그 스테이지에서 HP 손실 0으로 보스 처치)·breaks·newBosses·skills·codex·earned(금고에 넣은 골드)·metaMax·runs.
+업적 알림은 그 턴의 알림이 끝난 뒤 뜸(경고를 가리지 않게). GA4 `achievement_unlock {id, total}`, `achievements_open`.
+
+### 17-3. 칩튠 효과음 (`sfx.js`)
+- 펄스파 12.5·25·50%(PeriodicWave 푸리에 계수), 삼각파, 노이즈 버퍼(긴 것·93샘플 금속성). 8비트식 엔벨로프(즉시 시작·짧은 유지·빠른 감쇠).
+- 마스터 게인 0.7 → 컴프레서, 동시 24음 제한, 음 하나 최대 2초·볼륨 0.3 이하. 모든 효과음은 예외를 삼켜 게임을 멈추지 않음.
+- 소리 목록: link(붓 길이에 따라 오음계 상승)·unlink·fire(길이별 아르페지오)·chain·hit(50 이상이면 저음 추가)·hurt·block·heal·mana·coin·strike·barrier·cleanse·skillOff·bossIntro·phase2·boltWarn·bolt·breakBolt·egg·rise·clear·win·lose·buy·bad·achieve·tap.
+- 소리 버튼이 소리·진동을 함께 끄는 것은 그대로. 첫 터치 전에는 오디오 컨텍스트를 만들지 않음.
+
+### 17-4. itch.io 릴리즈 빌드
+- `node tools/build-itch.mjs` → `dist/mint-dungeon-itch-v1.5.0.zip`, `dist/release-notes-v1.5.0.md`(CHANGELOG 해당 절), `dist/SHA256SUMS`. index.html·guide.html이 불러오는 로컬 파일이 ZIP에 없으면 실패.
+- `npm run release` = 테스트 + 스모크 + 빌드. 영문 Devlog·한국어 안내는 `docs/releases/v1.5.0.md`.
+- GitHub 릴리즈 만들기·itch.io 업로드는 대표 몫.

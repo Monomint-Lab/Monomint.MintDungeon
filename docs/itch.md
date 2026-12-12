@@ -1,4 +1,4 @@
-# itch.io 페이지 초안 (v1.4.0)
+# itch.io 페이지 초안 (v1.5.0)
 
 업로드·공개는 대표(Carpe.diem) 몫입니다. 이 문서는 붙여 넣을 값, 찍을 화면, 공개 전에 볼 칸만 정리합니다. 계정 만들기, 약관 동의, 결제·후원 설정은 이 저장소에서 하지 않습니다.
 
@@ -6,7 +6,9 @@
 
 ```bash
 npm ci
-node tools/build-itch.mjs     # → dist/mint-dungeon-itch-v1.4.0.zip  (index.html이 루트, 애드센스 로더 없음)
+node tools/build-itch.mjs     # → dist/mint-dungeon-itch-v1.5.0.zip  (index.html이 루트, 애드센스 로더 없음)
+                              #   + dist/release-notes-v1.5.0.md (CHANGELOG 해당 절) · dist/SHA256SUMS
+npm run release               # 테스트 + 스모크 + 위 빌드를 한 번에
 node tools/shots.mjs          # → dist/shots/*.png  (Playwright + Chromium 필요, tools/qa.mjs와 같은 조건)
 ```
 
@@ -26,7 +28,7 @@ node tools/shots.mjs          # → dist/shots/*.png  (Playwright + Chromium 필
 | Frame options | **Click to launch in fullscreen** 해제(데스크톱에서는 400폭 그대로가 더 잘 보임) |
 | Genre | Puzzle |
 | Tags | puzzle, roguelike, roguelite, turn-based, dungeon-crawler, singleplayer, minimalist, one-hand, mobile, short |
-| AI generation disclosure | 대표 판단. 사실: 코드·문구 작성에 AI 도구를 썼고, 그림·소리는 생성하지 않음(CSS·인라인 SVG·브라우저 합성음) |
+| AI generation disclosure | 대표 판단. 사실: 코드·문구 작성에 AI 도구를 썼고, 그림·소리는 생성하지 않음(CSS·인라인 SVG·브라우저에서 바로 만드는 칩튠 효과음) |
 | Pricing | No payments |
 | Community | 대표 판단(처음엔 Comments 권장 — 피드백 받기 쉬움) |
 | Visibility | 처음엔 Draft로 올려 화면 확인 → Public |
@@ -63,7 +65,9 @@ itch.io 본문 편집기는 굵게·목록을 지원합니다. 아래를 붙여 
 >
 > **Features**
 >
-> - 20 floors and 14 enemies with their own tricks (poison, burn, tile locks, thorns, life drain, regeneration), including 4 bosses
+> - 20 floors and 17 enemies with their own tricks (poison, burn, tile locks, thorns, life drain, regeneration), including 7 boss fights: three of them (egg-laying, a breakable lightning bolt, twin wardens) can take a boss floor in any run
+> - 20 achievements to chase, a record only, with no rewards to grind
+> - Chiptune sound effects made live in your browser, with no audio files
 > - Three difficulties, from a gentler mint to a strong mint with 1.5× score
 > - A daily dungeon: the same five floors for everyone on the same date, three tries a day
 > - Permanent upgrades from your vault, 12 relics and a monster codex
@@ -89,7 +93,7 @@ itch.io 본문 편집기는 굵게·목록을 지원합니다. 아래를 붙여 
 
 ## 5. 본문 (한국어, 필요할 때)
 
-> **민트 던전**은 엄지 하나로 하는 턴제 퍼즐 던전입니다. 6×6 판에서 같은 심볼 3칸 이상을 한 붓으로 이어 검으로 치고, 방패로 막고, 물약으로 회복합니다. 적이 다음 공격을 먼저 보여 주니 칠지 막을지 매 턴 고르세요. 첫 판은 30초 안내로 시작합니다. 스테이지 20, 적 14종(보스 4), 난이도 3단, 오늘의 던전, 영구 강화, 유물 12종, 도감. 가입·결제 없음, 기록은 이 브라우저에만 저장됩니다.
+> **민트 던전**은 엄지 하나로 하는 턴제 퍼즐 던전입니다. 6×6 판에서 같은 심볼 3칸 이상을 한 붓으로 이어 검으로 치고, 방패로 막고, 물약으로 회복합니다. 적이 다음 공격을 먼저 보여 주니 칠지 막을지 매 턴 고르세요. 첫 판은 30초 안내로 시작합니다. 스테이지 20, 적 17종(보스 7), 업적 20개, 칩튠 효과음, 난이도 3단, 오늘의 던전, 영구 강화, 유물 12종, 도감. 가입·결제 없음, 기록은 이 브라우저에만 저장됩니다.
 
 ## 6. 이미지와 스크린샷
 
@@ -119,9 +123,13 @@ itch.io 본문 편집기는 굵게·목록을 지원합니다. 아래를 붙여 
 >
 > Mint Dungeon is a small turn-based puzzle dungeon built for one thumb: draw one stroke through matching tiles, read the enemy's next hit, and decide whether to strike or guard.
 >
-> It runs in the browser, takes about 100 KB, needs no account and keeps your progress on your device. This first release has 20 floors, 14 enemies, three difficulties, a daily dungeon and a short guide for your first run.
+> It runs in the browser, takes about 100 KB, needs no account and keeps your progress on your device. This release has 20 floors, 17 enemies with 7 boss fights, 20 achievements, three difficulties, a daily dungeon and a short guide for your first run.
 >
 > I'd love to hear where you got stuck and which floor ended your run. Comments are open.
+
+## 7-1. v1.5.0 업데이트 글
+
+업데이트를 올릴 때 쓸 영문 Devlog·한국어 안내는 `docs/releases/v1.5.0.md`에 있습니다. `node tools/build-itch.mjs`가 만든 `dist/release-notes-v1.5.0.md`는 CHANGELOG 절을 그대로 뽑은 것이라 내부용입니다. 같은 프로젝트에 새 ZIP을 올리고 이전 ZIP은 내리면 됩니다(올리기는 대표 몫).
 
 ## 8. 공개 전 확인
 

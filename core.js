@@ -1,4 +1,4 @@
-/* Mint Dungeon — core rules (v1.4.0)
+/* Mint Dungeon — core rules (v1.5.0)
    ---------------------------------------------------------------------------
    Pure game logic: no DOM, no timers, no storage. The page (game.js) and the
    Node tests (tests/core.test.js) both run this same file, so what the tests
@@ -18,7 +18,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '1.4.0';
+  var VERSION = '1.5.0';
   var W = 6, H = 6, N = W * H;
   var SYMBOLS = ['s', 'b', 'h', 'm', 'c'];
   var LAST_STAGE = 20;       // Phase 2b: stages 11-20 (v1.0-1.1 ended at 10)
@@ -295,8 +295,31 @@
     { id: 'wisp',    trait: 'drain' },      // heals by the HP damage it deals
     { id: 'thorn',   trait: 'reflect' },    // a stroke it survives sends back 20% (max 8), ignoring block
     { id: 'hydra',   trait: 'regen' },      // boss: heals 2% max HP a turn; at 50% HP, ATK +4 once
-    { id: 'monarch', trait: 'royal' }       // boss: smash every 3rd turn and locks at 66%/33%
+    { id: 'monarch', trait: 'royal' },      // boss: smash every 3rd turn and locks at 66%/33%
+    /* v1.5.0: three boss fights that can take the place of the boss at 5, 10
+       or 15 (a coin flip on the run seed, so a run is still repeatable) */
+    { id: 'mire',    trait: 'brood' },      // boss: lays 2 eggs every 3rd turn (every 2nd at 50% HP); each egg +2 to its hit
+    { id: 'storm',   trait: 'charge' },     // boss: a ×2.0 bolt every 4th turn (3rd at 50% HP); deal 8% of its HP that turn to break it
+    { id: 'twin',    trait: 'twin' }        // boss: 65% HP, rises once at 50% as the red warden (ATK +2, ×1.5 every 2nd turn)
   ];
+  /* v1.5.0: the alternate boss for each boss stage, and the knobs */
+  var ALT_BOSS = { 5: 'mire', 10: 'storm', 15: 'twin' };
+  var EGG_TURNS = 3;       // eggs stay locked for 3 of your turns
+  var BOLT_MULT = 2.0;
+  var BOLT_BREAK = 0.08;   // share of the storm priest's max HP that breaks a bolt
+  var STORM_HP = 0.85;     // the bolt is its threat, so it has less HP than the crown
+  var TWIN_HP = 0.65, TWIN_RISE = 0.5, TWIN_ATK = 2;
+  var EGG_HIT = 2;         // each standing egg adds this to the mire mother's hit
+  /* Which boss a run meets at a boss stage. opts.bosses on newRun can force
+     'old' or 'new' (tests, the balance sim); otherwise the run seed decides. */
+  function bossOf(run, stage) {
+    var alt = ALT_BOSS[stage];
+    if (!alt) return null;
+    var pick = run && run.bosses;
+    if (pick === 'old') return null;
+    if (pick === 'new') return alt;
+    return fnv1a((run ? run.seed : 0) + ':boss:' + stage) & 1 ? alt : null;
+  }
   /* Which enemy each stage brings. 11-20 bring back six old foes as elites
      (stronger numbers, same trait) and the four new ones. */
   var STAGE_PLAN = [null,
@@ -307,6 +330,7 @@
     return null;
   }
   function firstStage(id) {
+    for (var a in ALT_BOSS) if (ALT_BOSS[a] === id) return +a;
     for (var s = 1; s < STAGE_PLAN.length; s++) if (STAGE_PLAN[s].replace('*', '') === id) return s;
     return 0;
   }
@@ -322,7 +346,7 @@
     return stage <= 10 ? 5 * Math.pow(1.16, stage - 1) : 5 * Math.pow(1.16, 9) * Math.pow(1.04, stage - 10);
   }
 
-  function enemyFor(stage, diff) {
+  function enemyFor(stage, diff, kindId) {
     var d = DIFF[diff] || DIFF.normal;
     var hp = Math.round(baseHp(stage));
     var atk = Math.round(baseAtk(stage));
@@ -330,15 +354,19 @@
     if (isBoss(stage)) { hp = Math.round(hp * BOSS_HP); atk = Math.round(atk * 1.4); gold *= 3; }
     hp = Math.max(1, Math.round(hp * d.hp));
     atk = Math.max(1, Math.round(atk * d.atk));
-    var tag = STAGE_PLAN[stage] || 'slime';
+    var tag = kindId || STAGE_PLAN[stage] || 'slime';
     var e = kindOf(tag.replace('*', ''));
+    if (e.trait === 'twin') hp = Math.max(1, Math.round(hp * TWIN_HP));
+    if (e.trait === 'charge') hp = Math.max(1, Math.round(hp * STORM_HP));
     return {
       id: e.id, trait: e.trait, boss: isBoss(stage), elite: tag.indexOf('*') > 0,
       hp: hp, maxHp: hp, atk: atk, gold: gold,
       turn: 1,           // the enemy's next attack is its turn N
       guard: false,      // golem stance active during this player turn
       phase: 0,          // crown/monarch: how many lock phases have fired
-      grown: false       // hydra: ATK +4 has happened
+      grown: false,      // hydra: ATK +4 has happened
+      p2: false,         // v1.5.0 mire/storm: second phase (HP ≤ 50%); twin: the red warden has risen
+      dealt: 0           // v1.5.0: damage taken from the player since the enemy's last turn
     };
   }
 
@@ -348,8 +376,20 @@
     var atk = e.atk + Math.floor((t - 1) / 4);
     if (e.trait === 'enrage' && e.hp <= e.maxHp * 0.3) atk += 3;
     if (e.grown) atk += 4;
-    var kind = 'hit', dmg = atk;
-    if (e.trait === 'double' && t % 2 === 0) { kind = 'double'; dmg = Math.round(atk * 1.5); }
+    if (e.trait === 'twin' && e.p2) atk += TWIN_ATK;
+    var kind = 'hit', dmg = atk, eggs = 0, breakAt = 0;
+    if ((e.trait === 'double' || (e.trait === 'twin' && e.p2)) && t % 2 === 0) { kind = 'double'; dmg = Math.round(atk * 1.5); }
+    if (e.trait === 'brood') {
+      for (var i = 0; i < N; i++) if (run.locks && run.locks[i] > 0) eggs++;
+      dmg += eggs * EGG_HIT;
+    }
+    var boltEvery = e.p2 ? 3 : 4, boltIn = 0;
+    if (e.trait === 'charge') {
+      if (t % boltEvery === 0) {
+        kind = 'bolt'; dmg = Math.round(atk * BOLT_MULT);
+        breakAt = Math.max(1, Math.ceil(e.maxHp * BOLT_BREAK) - (e.dealt || 0));
+      } else boltIn = boltEvery - (t % boltEvery);
+    }
     var smasher = e.trait === 'smash' || e.trait === 'royal';
     if (smasher && t % 3 === 0) { kind = 'smash'; dmg = Math.round(atk * 2); }
     var smashIn = 0;
@@ -358,7 +398,9 @@
       kind: kind, dmg: dmg,
       guardNext: e.trait === 'guard' && t % 3 === 0,
       poison: e.trait === 'poison', burn: e.trait === 'burn', erode: e.trait === 'erode',
-      smashIn: smashIn
+      smashIn: smashIn,
+      eggs: eggs, layEggs: e.trait === 'brood' && t % (e.p2 ? 2 : 3) === 0,
+      breakAt: breakAt, boltIn: boltIn
     };
   }
 
@@ -407,6 +449,7 @@
       bossKills: 0, cleared: 0, turns: 0, stageTurns: 0,
       offers: null, result: null
     };
+    if (opts.bosses === 'old' || opts.bosses === 'new') run.bosses = opts.bosses;
     startStage(run, 1);
     return run;
   }
@@ -430,13 +473,14 @@
   function startStage(run, stage) {
     run.stage = stage;
     run.phase = 'battle';
-    run.enemy = enemyFor(stage, diffOf(run));
+    run.enemy = enemyFor(stage, diffOf(run), bossOf(run, stage));
     run.block = 0;
     run.coins = 0;
     run.mp = Math.min(MP_MAX, run.mp + run.mpNext + (isBoss(stage) && hasRelic(run, 'herald') ? 5 : 0));
     run.mpNext = 0;
     run.skillUsed = false;
     run.stageTurns = 0;
+    run.stageHurt = 0;
     run.offers = null;
     run.locks = new Array(N).fill(0);
     var rng = stageRng(run.seed, stage);
@@ -452,7 +496,14 @@
     if (e.guard) dmg = Math.floor(dmg * 0.5);
     if (e.trait === 'shell' && dmg >= 10) dmg -= 3;
     e.hp = Math.max(0, e.hp - dmg);
+    e.dealt = (e.dealt || 0) + dmg;
     if (e.trait === 'regen' && !e.grown && e.hp > 0 && e.hp <= e.maxHp * 0.5) e.grown = true;   // hydra grows once
+    /* v1.5.0 boss phases */
+    if ((e.trait === 'brood' || e.trait === 'charge') && !e.p2 && e.hp > 0 && e.hp <= e.maxHp * 0.5) { e.p2 = true; e.justP2 = true; }
+    if (e.trait === 'twin' && !e.p2 && e.hp <= 0) {    // the blue warden falls, the red one rises
+      e.p2 = true; e.justP2 = true;
+      e.hp = Math.max(1, Math.round(e.maxHp * TWIN_RISE));
+    }
     return dmg;
   }
 
@@ -488,7 +539,8 @@
 
   function emptyLog() {
     return { dmg: 0, block: 0, heal: 0, mp: 0, coins: 0, chains: 0, removed: [], chainCells: [],
-             locked: [], phase: 0, reshuffled: 0, reflect: 0, enemy: null, cleared: false, dead: false };
+             locked: [], phase: 0, reshuffled: 0, reflect: 0, enemy: null, cleared: false, dead: false,
+             phase2: false, eggs: [], stroke: 0 };
   }
 
   /* Thornback: a stroke or strike it survives sends back 20% of the damage
@@ -499,6 +551,7 @@
     var back = Math.min(8, Math.floor(log.dmg * 0.2));
     if (!back) return false;
     run.hp = Math.max(0, run.hp - back);
+    run.stageHurt = (run.stageHurt || 0) + back;
     log.reflect = back;
     return run.hp <= 0;
   }
@@ -511,6 +564,7 @@
     var rng = new Rng(run.rng);
     var log = emptyLog();
     log.segments = read.segments.map(function (s) { return { sym: s.sym, n: s.cells.length }; });
+    log.stroke = path.length;
 
     var first = effectOf(read.segments, run, false);
     if (run.stageTurns === 0 && hasRelic(run, 'opener')) first.dmg *= 2;   // relic: first stroke ×2
@@ -533,11 +587,12 @@
 
     run.turns++; run.stageTurns++;
     crownCheck(run, rng, log);
+    phaseNote(run, log);
     if (run.enemy.hp <= 0) { run.rng = rng.s; clearStage(run, rng, log); return { ok: true, log: log }; }
     if (thorns(run, log)) { run.rng = rng.s; endRun(run, false); log.dead = true; return { ok: true, log: log }; }
 
     run.enemy.guard = false;
-    enemyTurn(run, log);
+    enemyTurn(run, log, rng);
     if (run.hp <= 0) { run.rng = rng.s; endRun(run, false); log.dead = true; return { ok: true, log: log }; }
 
     var fixed = ensureMove(run.board, rng, run.locks);
@@ -547,9 +602,20 @@
     return { ok: true, log: log };
   }
 
-  function enemyTurn(run, log) {
+  /* v1.5.0: copy a boss phase change into the turn log (once) */
+  function phaseNote(run, log) {
+    if (run.enemy && run.enemy.justP2) { log.phase2 = true; delete run.enemy.justP2; }
+  }
+
+  function enemyTurn(run, log, rng) {
     var e = run.enemy, it = intent(run);
     var ev = { kind: it.kind, raw: it.dmg, blocked: 0, taken: 0, dot: 0, status: '', guard: false };
+    if (it.kind === 'bolt' && (e.dealt || 0) >= Math.ceil(e.maxHp * BOLT_BREAK)) {
+      /* storm priest: you hit hard enough to break the bolt — a weak zap instead */
+      ev.kind = 'fizzle'; ev.interrupted = true;
+      ev.raw = Math.max(1, Math.round(it.dmg / BOLT_MULT * 0.5));
+      it = { kind: 'fizzle', dmg: ev.raw };
+    }
     if (it.erode) run.block = Math.floor(run.block / 2);
     ev.blocked = Math.min(run.block, it.dmg);
     ev.taken = it.dmg - ev.blocked;
@@ -570,7 +636,18 @@
       ev.regen = Math.min(e.maxHp - e.hp, Math.max(1, Math.floor(e.maxHp * REGEN)));
       e.hp += ev.regen;
     }
+    run.stageHurt = (run.stageHurt || 0) + (hpBefore - run.hp);
     for (var i = 0; i < N; i++) if (run.locks[i] > 0) run.locks[i]--;
+    if (it.layEggs && rng && run.hp > 0) {              // mire mother: 2 eggs, locked for 3 of your turns
+      var free = [];
+      for (var f = 0; f < N; f++) if (!run.locks[f]) free.push(f);
+      for (var k = 0; k < 2 && free.length; k++) {
+        var at = free.splice(rng.int(free.length), 1)[0];
+        run.locks[at] = EGG_TURNS;
+        log.eggs.push(at);
+      }
+    }
+    e.dealt = 0;
     /* relic: up to 5 unused block carries over */
     run.block = hasRelic(run, 'moss') ? Math.min(5, Math.max(0, run.block - ev.blocked)) : 0;
     if (run.hp > 0 && hasRelic(run, 'spring')) run.mp = Math.min(MP_MAX, run.mp + 1);   // relic: MP +1 a turn
@@ -587,7 +664,11 @@
     log.killed = run.enemy.id;
     run.coins = 0;
     run.cleared++;
-    if (run.enemy.boss) run.bossKills++;
+    if (run.enemy.boss) {
+      run.bossKills++;
+      log.bossKill = run.enemy.id;
+      log.flawless = !run.stageHurt;   // v1.5.0: beat a boss without losing HP in that stage
+    }
     /* Phase 2b: a boss kill heals 50% of max HP, so a long run has breathers
        (not on the last stage, so it can't pad the final score) */
     if (run.enemy.boss && run.stage < (run.lastStage || LAST_STAGE)) {
@@ -670,6 +751,7 @@
     }
     var rng = new Rng(run.rng);
     crownCheck(run, rng, log);
+    phaseNote(run, log);
     if (run.enemy.hp <= 0) clearStage(run, rng, log);
     else if (thorns(run, log)) { endRun(run, false); log.dead = true; }
     else if (log.locked.length) {
@@ -700,6 +782,8 @@
     if (run.stageTurns === 0 && hasRelic(run, 'opener')) g.dmg *= 2;
     if (run.enemy.guard) g.dmg = Math.floor(g.dmg * 0.5);
     if (run.enemy.trait === 'shell' && g.dmg >= 10) g.dmg -= 3;
+    var it = intent(run);
+    if (it.kind === 'bolt') g.breaks = g.dmg >= it.breakAt;   // v1.5.0: this stroke would break the bolt
     return g;
   }
 
@@ -732,10 +816,48 @@
     return best;
   }
 
+  /* ---------- v1.5.0 achievements ----------
+     20 badges. Pure functions of a lifetime stats object that the page keeps
+     in its save (game.js). No rewards: they are a record, not a currency.
+     goal = the number shown as progress; stat = the stats field it reads. */
+  var ACHIEVEMENTS = [
+    { id: 'first',     stat: 'kills',      goal: 1 },     // win a stage
+    { id: 'boss',      stat: 'bossKills',  goal: 1 },     // beat a boss
+    { id: 'deep10',    stat: 'deepest',    goal: 10 },    // clear stage 10 in one run
+    { id: 'champion',  stat: 'wins',       goal: 1 },     // clear stage 20
+    { id: 'hardwin',   stat: 'winsHard',   goal: 1 },     // clear stage 20 on hard
+    { id: 'stroke8',   stat: 'maxStroke',  goal: 8 },     // one stroke of 8+ tiles
+    { id: 'stroke12',  stat: 'maxStroke',  goal: 12 },
+    { id: 'chain3',    stat: 'maxChains',  goal: 3 },     // 3 chains in one turn
+    { id: 'hit60',     stat: 'maxHit',     goal: 60 },    // 60+ damage in one turn
+    { id: 'hit150',    stat: 'maxHit',     goal: 150 },
+    { id: 'guard',     stat: 'perfect',    goal: 1 },     // block a smash or bolt with no HP lost
+    { id: 'flawless',  stat: 'flawless',   goal: 1 },     // beat a boss without losing HP in that stage
+    { id: 'breaker',   stat: 'breaks',     goal: 1 },     // break the storm priest's bolt
+    { id: 'trio',      stat: 'newBosses',  goal: 3 },     // beat all three v1.5.0 bosses
+    { id: 'caster',    stat: 'skills',     goal: 30 },    // cast 30 skills
+    { id: 'codex9',    stat: 'codex',      goal: 9 },     // 9 kinds in the codex
+    { id: 'codexAll',  stat: 'codex',      goal: 17 },    // every kind
+    { id: 'daily',     stat: 'dailyWins',  goal: 1 },     // clear today's dungeon
+    { id: 'rich',      stat: 'earned',     goal: 1000 },  // bank 1000 gold in all
+    { id: 'maxed',     stat: 'metaMax',    goal: 10 }     // one permanent upgrade at Lv 10
+  ];
+  function achievementProgress(a, stats) {
+    var v = stats && +stats[a.stat] || 0;
+    return Math.min(a.goal, Math.max(0, Math.floor(v)));
+  }
+  /* ids of every badge the stats have earned, in list order */
+  function achievementsFor(stats) {
+    return ACHIEVEMENTS.filter(function (a) { return achievementProgress(a, stats) >= a.goal; })
+      .map(function (a) { return a.id; });
+  }
+
   return {
     VERSION: VERSION, W: W, H: H, N: N, SYMBOLS: SYMBOLS, LAST_STAGE: LAST_STAGE, DAILY_LAST: DAILY_LAST,
     MP_MAX: MP_MAX, UPGRADES: UPGRADES, SKILLS: SKILLS, ENEMIES: ENEMIES,
     BOSS_STAGES: BOSS_STAGES, STAGE_PLAN: STAGE_PLAN, firstStage: firstStage, kindOf: kindOf,
+    ALT_BOSS: ALT_BOSS, bossOf: bossOf, BOLT_BREAK: BOLT_BREAK,
+    ACHIEVEMENTS: ACHIEVEMENTS, achievementsFor: achievementsFor, achievementProgress: achievementProgress,
     DIFFS: DIFFS, DIFF: DIFF,
     META: META, META_MAX: META_MAX, metaCost: metaCost, metaBonus: metaBonus,
     RELICS: RELICS, RELIC_STAGES: RELIC_STAGES, hasRelic: hasRelic, pickRelic: pickRelic,

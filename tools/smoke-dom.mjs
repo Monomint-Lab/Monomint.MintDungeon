@@ -175,7 +175,7 @@ for (const lang of ['ko', 'en']) {
   // codex
   d.getElementById('codexBtn').click();
   if (d.getElementById('codexSheet').hidden) fail('codex did not open');
-  if (d.querySelectorAll('#codexList .codex-row').length !== 14) fail('codex should list 14');
+  if (d.querySelectorAll('#codexList .codex-row').length !== w.MDCore.ENEMIES.length - 1) fail('codex should list every kind');
   if (d.querySelectorAll('#codexList .codex-row:not(.is-unknown)').length < 2) fail('codex should show seen enemies');
   d.getElementById('codexClose').click();
 
@@ -287,6 +287,83 @@ for (const lang of ['ko', 'en']) {
   if (r.turns !== 2) fail('diagonal swipe did not play a turn');
   proto.getBoundingClientRect = real;
   if (C.hintPath(r) === null && C.hasMove(r.board, r.locks)) fail('hintPath found nothing on a playable board');
+  errors.forEach(e => fail('script error: ' + e));
+}
+
+for (const lang of ['ko', 'en']) {
+  console.log('v1.5.0 bosses, achievements, sound ' + lang);
+  const ko = lang === 'ko';
+  const { d, w, errors } = await open('index.html', lang, { v: 3, run: null, best: { stage: 3, score: 300, won: false }, sound: true });
+  const C = w.MDCore;
+  if (!w.MDSfx || w.MDSfx.NAMES.length < 28) fail('sfx.js not loaded');
+  if (!/\b0\/20\b/.test(d.getElementById('achBtn').textContent)) fail('achievements button should read 0/20: ' + d.getElementById('achBtn').textContent);
+  d.getElementById('playBtn').click();
+  await settle(w, 20);
+  const r = w.__md.run;
+  r.bosses = 'new';
+  const rerender = async () => { w.MonoMintI18n.setLang(lang); await settle(w, 10); };
+  const noBrace = (where) => { const tx = d.getElementById(where).textContent; if (/[{}]/.test(tx)) fail(where + ' has a raw placeholder: ' + tx); return tx; };
+  // storm priest: bolt countdown, then the bolt turn
+  C.startStage(r, 10);
+  await rerender();
+  if (!(ko ? /폭풍/ : /Storm/).test(d.getElementById('enemyName').textContent)) fail('stage 10 should be the storm priest');
+  if (!(ko ? /번개까지/ : /Bolt in/).test(noBrace('traitLine'))) fail('storm trait line: ' + d.getElementById('traitLine').textContent);
+  r.enemy.turn = 4;
+  await rerender();
+  if (!(ko ? /번개/ : /Bolt/).test(d.getElementById('intentKind').textContent)) fail('bolt intent label');
+  if (!d.querySelector('.enemy').classList.contains('is-bolt')) fail('bolt turn should mark the enemy card');
+  if (!/\d/.test(noBrace('traitLine'))) fail('bolt line should give the damage to break it');
+  // mire mother: eggs show as eggs
+  C.startStage(r, 5);
+  r.locks[0] = 3;
+  await rerender();
+  const c0 = d.getElementById('cell0');
+  if (!c0.classList.contains('is-egg') || !c0.querySelector('use[href="#ico-egg"]')) fail('a locked tile on the mire stage should be an egg');
+  noBrace('traitLine');
+  r.locks[0] = 0;
+  // twin wardens: the red one rises after the first fall
+  C.startStage(r, 15);
+  await rerender();
+  r.enemy.hp = 1; r.mp = 10; r.skillUsed = false;
+  key(w, d, '1');
+  await settle(w, 30);
+  if (!r.enemy.p2 || r.phase !== 'battle') fail('the red warden should rise');
+  if (!(ko ? /붉은/ : /Red/).test(d.getElementById('enemyName').textContent)) fail('red warden name: ' + d.getElementById('enemyName').textContent);
+  if (!(ko ? /붉은/ : /red warden/).test(d.getElementById('toast').textContent)) fail('rise toast: ' + d.getElementById('toast').textContent);
+  if (!d.querySelector('.enemy').classList.contains('is-p2')) fail('second phase class missing');
+  if ((w.__md.save.stats.skills || 0) < 1) fail('skill count not kept');
+  // a badge: GA4 event and the date in the save
+  w.__md.save.stats.maxStroke = 8;
+  const got = w.__md.checkAch(false);
+  if (got.indexOf('stroke8') < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(w.__md.save.ach.stroke8 || '')) fail('stroke8 badge not earned: ' + got);
+  const ev = (w.dataLayer || []).map(a => Array.from(a)).filter(a => a[0] === 'event' && a[1] === 'achievement_unlock');
+  if (!ev.some(a => a[2] && a[2].id === 'stroke8')) fail('achievement_unlock not sent');
+  if (w.__md.checkAch(false).length) fail('a badge must be earned once');
+  d.getElementById('giveUpBtn').click(); d.getElementById('giveUpBtn').click();
+  await settle(w, 20);
+  d.getElementById('homeBtn').click();
+  d.getElementById('achBtn').click();
+  await sleep(40);
+  if (d.getElementById('achSheet').hidden) fail('achievements sheet did not open');
+  if (d.querySelectorAll('#achList .ach-row').length !== 20) fail('achievements should list 20');
+  if (!d.querySelectorAll('#achList .ach-row.is-got').length) fail('earned badges should be marked');
+  if (/[{}]/.test(d.getElementById('achList').textContent + d.getElementById('achCount').textContent)) fail('raw placeholder in achievements');
+  if (d.activeElement !== d.getElementById('achClose')) fail('focus should go to the close button');
+  key(w, d, 'Escape');
+  if (!d.getElementById('achSheet').hidden) fail('Esc did not close achievements');
+  if (d.activeElement !== d.getElementById('achBtn')) fail('focus should return to the achievements button');
+  errors.forEach(e => fail('script error: ' + e));
+}
+
+{
+  console.log('v1.5.0 achievements from an older save');
+  const { d, w, errors } = await open('index.html', 'ko', { v: 3, run: null, best: { stage: 20, score: 9000, won: true, diff: 'normal' }, sound: true,
+    bank: 0, meta: { atk: 10 }, codex: { slime: { seen: 1, kills: 3 }, keeper: { seen: 1, kills: 1 } } });
+  const a = w.__md.save.ach;
+  for (const id of ['first', 'boss', 'deep10', 'champion', 'maxed']) if (!a[id]) fail('older save should already have ' + id);
+  if (a.hardwin || a.daily) fail('older save got a badge it did not earn');
+  if (d.getElementById('toast').textContent) fail('seeded badges should not toast');
+  if (!/5\/20/.test(d.getElementById('achBtn').textContent)) fail('button should read 5/20: ' + d.getElementById('achBtn').textContent);
   errors.forEach(e => fail('script error: ' + e));
 }
 
