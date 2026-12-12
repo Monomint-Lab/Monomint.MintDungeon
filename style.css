@@ -369,3 +369,33 @@ button, .mm-btn, .offer, .skill, .diff-opt { touch-action: manipulation; }
 .diff-tag { font-size: 10px; font-weight: 900; letter-spacing: .04em; padding: 1px 6px; border-radius: 999px; white-space: nowrap; background: rgba(56, 242, 199, .12); color: #9ff5de; }
 .diff-tag.is-hard { background: rgba(31, 207, 166, .24); color: #c9fff0; }
 .enemy.is-elite .enemy-name { color: #ffd76a; }
+
+/* ---------- v1.5.0: boss fights, achievements ---------- */
+.cell.is-egg { opacity: .8; }
+.cell.is-egg::after { background: rgba(40, 52, 18, .6); }
+.cell.is-egg .lock { color: #f4f7dc; width: 50%; height: 50%; animation: wobble 1.6s ease-in-out infinite; }
+.preview .pv-x { color: #ffe27a; }
+.enemy.is-bolt { border-color: rgba(255, 226, 122, .7); box-shadow: 0 0 0 1px rgba(255, 226, 122, .25), 0 0 18px rgba(159, 232, 255, .18); }
+.enemy.is-bolt .intent { animation: glow 1s ease-in-out infinite; }
+.enemy.is-p2 { border-color: rgba(255, 122, 107, .55); }
+.enemy.is-intro .enemy-art { animation: bossin .55s cubic-bezier(.2, 1.4, .4, 1); }
+.enemy.is-phase .enemy-art { animation: shake .4s, flash .6s; }
+@keyframes bossin { 0% { transform: scale(.4) translateY(10px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes wobble { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-8deg); } }
+
+.ach-btn { width: 100%; max-width: 360px; min-height: 48px; }
+.ach-list { display: grid; gap: 8px; text-align: left; }
+.ach-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; border: 1px solid var(--line-2); }
+.ach-ico { width: 30px; height: 30px; flex: 0 0 auto; color: rgba(255, 255, 255, .22); }
+.ach-row.is-got { border-color: rgba(255, 215, 106, .35); background: rgba(255, 215, 106, .05); }
+.ach-row.is-got .ach-ico { color: var(--c-c); }
+.ach-txt { flex: 1 1 auto; display: grid; gap: 3px; min-width: 0; }
+.ach-txt b { font-size: 14px; }
+.ach-txt span { font-size: 12px; color: var(--dim); }
+.ach-bar { display: block; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.ach-bar i { display: block; height: 100%; background: var(--mint, #38f2c7); }
+.ach-prog { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: var(--dim); white-space: nowrap; }
+.ach-row.is-got .ach-prog { color: var(--c-c); }
+@media (prefers-reduced-motion: reduce) {
+  .cell.is-egg .lock, .enemy.is-bolt .intent, .enemy.is-intro .enemy-art, .enemy.is-phase .enemy-art { animation: none; }
+}

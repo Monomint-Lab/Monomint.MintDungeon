@@ -16,7 +16,7 @@ test('stages 11-20: six elites return and four new enemies appear', () => {
   const ids = [];
   for (let s = 11; s <= 20; s++) ids.push((C.enemyFor(s).elite ? '+' : '') + C.enemyFor(s).id);
   assert.deepEqual(ids, ['+bat', 'wisp', '+golem', 'thorn', 'hydra', '+vine', '+shade', '+beetle', '+ember', 'monarch']);
-  assert.equal(C.ENEMIES.length - 1, 14);
+  assert.equal(C.ENEMIES.length - 1, 17, '14 + the three v1.5.0 bosses');
   assert.deepEqual(['wisp', 'thorn', 'hydra', 'monarch'].map(C.firstStage), [12, 14, 15, 20]);
   for (let s = 1; s <= 10; s++) assert.equal(C.enemyFor(s).elite, false);
 });
