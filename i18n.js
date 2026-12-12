@@ -1,4 +1,4 @@
-/* Mint Dungeon — KO/EN dictionary (v1.2.0). Loaded BEFORE assets/i18n.js. */
+/* Mint Dungeon — KO/EN dictionary (v1.3.0). Loaded BEFORE assets/i18n.js. */
 window.MM_I18N = {
   ko: {
     'doc.title': '민트 던전 — 한 붓 퍼즐 던전 RPG · MonoMint',
@@ -154,7 +154,7 @@ window.MM_I18N = {
     'diff.easy': '순한 민트',
     'diff.normal': '기본',
     'diff.hard': '진한 민트',
-    'diff.easyLine': '적 HP −25% · 골드 −25%',
+    'diff.easyLine': '적 HP −25% · 공격 −15% · 골드 −25%',
     'diff.normalLine': '스테이지 20까지, 보스 4마리',
     'diff.hardLine': '적 HP +30% · 점수 ×1.5',
     'diff.nextRun': '진행 중인 모험은 {name} · 바꾼 난이도는 새로 시작할 때 적용돼요',
@@ -381,7 +381,7 @@ window.MM_I18N = {
     'diff.easy': 'Mild mint',
     'diff.normal': 'Normal',
     'diff.hard': 'Strong mint',
-    'diff.easyLine': 'Enemy HP −25% · gold −25%',
+    'diff.easyLine': 'Enemy HP −25% · ATK −15% · gold −25%',
     'diff.normalLine': 'Twenty stages, four bosses',
     'diff.hardLine': 'Enemy HP +30% · score ×1.5',
     'diff.nextRun': 'Your current run is {name} · a new choice applies when you start a new run',
