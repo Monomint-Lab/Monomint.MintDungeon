@@ -4,7 +4,7 @@
    jsdom 31.x has no ResourceLoader)
    Plays a turn by keyboard, opens the shop, picks a relic, ends a run,
    plays the daily dungeon, buys a permanent upgrade, opens the codex,
-   upgrades a v1 save, switches language, and loads guide.html — failing on
+   picks a difficulty and plays stages 14, 15 and 20, upgrades v1 and v2 saves, switches language, and loads guide.html — failing on
    any script error. Layout checks
    (scroll, 44px targets, drag) need tools/qa.mjs with a real browser. */
 import fs from 'node:fs';
@@ -98,7 +98,7 @@ for (const lang of ['ko', 'en']) {
   // resume from save
   const saved = JSON.parse(w.localStorage.getItem('monomint.dungeon.v1'));
   if (!saved.run || saved.run.stage !== 2) fail('save did not keep the run');
-  if (saved.v !== 2) fail('save should be v2');
+  if (saved.v !== 3) fail('save should be v3');
   if (!saved.codex || !saved.codex.slime || saved.codex.slime.kills !== 1) fail('codex did not count the slime');
 
   // stage 3 clear → relic sheet → shop → stage 4 with a relic chip
@@ -158,9 +158,51 @@ for (const lang of ['ko', 'en']) {
   // codex
   d.getElementById('codexBtn').click();
   if (d.getElementById('codexSheet').hidden) fail('codex did not open');
-  if (d.querySelectorAll('#codexList .codex-row').length !== 10) fail('codex should list 10');
+  if (d.querySelectorAll('#codexList .codex-row').length !== 14) fail('codex should list 14');
   if (d.querySelectorAll('#codexList .codex-row:not(.is-unknown)').length < 2) fail('codex should show seen enemies');
   d.getElementById('codexClose').click();
+
+  // Phase 2b: difficulty picker (keyboard), 20 stages, new enemies
+  const row = d.getElementById('diffRow');
+  if (row.querySelectorAll('[role="radio"]').length !== 3) fail('expected 3 difficulty options');
+  if (row.querySelector('[aria-checked="true"]').getAttribute('data-diff') !== 'normal') fail('default difficulty should be normal');
+  row.querySelector('[data-diff="normal"]').focus();
+  key(w, row, 'ArrowRight');
+  if (w.__md.save.diff !== 'hard') fail('ArrowRight should pick hard: ' + w.__md.save.diff);
+  if (d.activeElement.getAttribute('data-diff') !== 'hard') fail('focus should follow the pick');
+  if (!/1\.5/.test(d.getElementById('diffLine').textContent)) fail('hard line should mention ×1.5: ' + d.getElementById('diffLine').textContent);
+  d.getElementById('playBtn').click();
+  await sleep(20);
+  const hr = w.__md.run;
+  if (hr.diff !== 'hard') fail('new run should be hard');
+  if (!/\/20/.test(d.getElementById('stageTag').textContent)) fail('stage tag should be /20: ' + d.getElementById('stageTag').textContent);
+  if (d.getElementById('diffTag').hidden) fail('difficulty tag hidden on a hard run');
+  w.MDCore.startStage(hr, 14);
+  hr.mp = 10; hr.skillUsed = false; hr.atk = 30; hr.hp = 80; hr.enemy.hp = 9999; hr.enemy.maxHp = 9999;
+  key(w, d, '1');
+  await sleep(30);
+  if (hr.hp !== 72) fail('thornback should reflect 8: hp ' + hr.hp);
+  if (!/8/.test(d.getElementById('toast').textContent)) fail('reflect toast missing: ' + d.getElementById('toast').textContent);
+  d.getElementById('giveUpBtn').click(); d.getElementById('giveUpBtn').click();
+  await sleep(20);
+  d.getElementById('homeBtn').click();
+  d.getElementById('playBtn').click();
+  await sleep(20);
+  const er = w.__md.run;
+  w.MDCore.startStage(er, 11);
+  w.MonoMintI18n.setLang(lang);   // re-renders the battle screen
+  await sleep(20);
+  const eliteName = d.getElementById('enemyName').textContent;
+  if (!(lang === 'ko' ? /강화/.test(eliteName) : /Elite/.test(eliteName))) fail('stage 11 should show an elite: ' + eliteName);
+  w.MDCore.startStage(er, 20);
+  er.enemy.hp = 1; er.mp = 10; er.skillUsed = false;
+  key(w, d, '1');
+  await sleep(50);
+  if (d.getElementById('resultSheet').hidden || !er.result || !er.result.won) fail('clearing stage 20 should win');
+  if (!/(진한 민트|Strong mint)/.test(d.getElementById('resultDetail').textContent)) fail('result should name the difficulty: ' + d.getElementById('resultDetail').textContent);
+  if (w.__md.save.best.diff !== 'hard') fail('best should keep the difficulty');
+  d.getElementById('homeBtn').click();
+  if (!/(진한 민트|Strong mint)/.test(d.getElementById('startBest').textContent)) fail('start best should name the difficulty');
   errors.forEach(e => fail('script error: ' + e));
 }
 
@@ -173,7 +215,7 @@ for (const lang of ['ko', 'en']) {
   if (!/스테이지 1/.test(d.getElementById('playBtn').textContent)) fail('v1 run not offered for resume');
   d.getElementById('playBtn').click();
   await sleep(20);
-  if (!w.__md.run || w.__md.run.v !== 2 || w.__md.run.lastStage !== 10) fail('v1 run not upgraded');
+  if (!w.__md.run || w.__md.run.v !== 3 || w.__md.run.lastStage !== 20 || w.__md.run.diff !== 'normal') fail('v1 run not upgraded');
   if (w.__md.save.best.score !== 500) fail('v1 best lost');
   errors.forEach(e => fail('script error: ' + e));
 }
@@ -184,14 +226,14 @@ for (const lang of ['ko', 'en']) {
   const banner = d.getElementById('enNotice');
   if (lang === 'en' && (!banner || banner.hidden)) fail('English banner missing');
   if (lang === 'ko' && banner && !banner.hidden) fail('English banner shown in Korean');
-  if (d.querySelectorAll('main h2').length !== 8) fail('guide should have 8 H2');
-  if (d.querySelectorAll('main table').length < 4) fail('guide should have 4+ tables');
-  if (d.querySelectorAll('main details').length !== 10) fail('guide should have 10 FAQ');
+  if (d.querySelectorAll('main h2').length !== 9) fail('guide should have 9 H2');
+  if (d.querySelectorAll('main table').length < 5) fail('guide should have 5+ tables');
+  if (d.querySelectorAll('main details').length !== 11) fail('guide should have 11 FAQ');
   const chars = d.querySelector('main').textContent.replace(/\s+/g, '').length;
   if (chars < 2500) fail('guide text too short: ' + chars);
   const ld = JSON.parse(d.querySelector('script[type="application/ld+json"]').textContent);
   const faq = ld['@graph'].find(x => x['@type'] === 'FAQPage');
-  if (!faq || faq.mainEntity.length !== 10) fail('FAQPage JSON-LD should have 10 questions');
+  if (!faq || faq.mainEntity.length !== 11) fail('FAQPage JSON-LD should have 11 questions');
   errors.forEach(e => fail('script error: ' + e));
 }
 console.log(fails ? `smoke: ${fails} failure(s)` : 'smoke: all checks passed');

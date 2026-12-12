@@ -132,13 +132,13 @@ test('relics moss, spring, salve, spill on the enemy turn', () => {
   assert.ok(out.log.block >= 9, 'the heal of 9 (plus any chain heal) turns into block');
 });
 
-test('a Phase 1 save upgrades to v2 and keeps playing', () => {
+test('a Phase 1 save upgrades to v3 and keeps playing', () => {
   const r = C.newRun(71);
   const old = JSON.parse(JSON.stringify(r));
   old.v = 1; delete old.mode; delete old.lastStage; delete old.relics; delete old.goldPct; delete old.earned;
   old.gold = 12;
   const up = C.upgradeRun(old);
-  assert.equal(up.v, 2); assert.equal(up.lastStage, 10); assert.deepEqual(up.relics, []); assert.equal(up.earned, 12);
+  assert.equal(up.v, 3); assert.equal(up.lastStage, 20); assert.equal(up.diff, 'normal'); assert.deepEqual(up.relics, []); assert.equal(up.earned, 12);
   assert.ok(C.playerMove(up, findAnyPath(up)).ok);
   assert.equal(C.upgradeRun({ v: 9 }), null);
 });

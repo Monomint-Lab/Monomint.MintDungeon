@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#060809">
-<meta name="description" content="같은 심볼을 한 붓으로 이어 검·방패·물약·마나를 터뜨리고, 예고된 적의 공격을 막으며 스테이지 10 보스까지. 한 손으로 하는 무료 웹 퍼즐 RPG. 설치·회원가입 없음.">
+<meta name="description" content="같은 심볼을 한 붓으로 이어 검·방패·물약·마나를 터뜨리고, 예고된 적의 공격을 막으며 스테이지 20 보스까지. 한 손으로 하는 무료 웹 퍼즐 RPG. 설치·회원가입 없음.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MonoMint">
 <meta property="og:locale" content="ko_KR">
@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://monomint-lab.github.io/Monomint.MintDungeon/assets/icon-512.png">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="민트 던전 · MonoMint">
-<meta name="twitter:description" content="같은 심볼을 한 붓으로 잇는 턴제 퍼즐 던전. 스테이지 10 보스까지.">
+<meta name="twitter:description" content="같은 심볼을 한 붓으로 잇는 턴제 퍼즐 던전. 스테이지 20 보스까지.">
 <meta name="twitter:image" content="https://monomint-lab.github.io/Monomint.MintDungeon/assets/icon-512.png">
 <title>민트 던전 — 한 붓 퍼즐 던전 RPG · MonoMint</title>
 <link rel="canonical" href="https://monomint-lab.github.io/Monomint.MintDungeon/">
@@ -28,7 +28,7 @@
    "name": "민트 던전",
    "alternateName": "Mint Dungeon",
    "url": "https://monomint-lab.github.io/Monomint.MintDungeon/",
-   "description": "6×6 판에서 같은 심볼을 한 붓으로 이어 공격·방어·회복을 하고, 예고된 적의 공격에 대응하며 10개 스테이지를 내려가는 턴제 퍼즐 던전 RPG.",
+   "description": "6×6 판에서 같은 심볼을 한 붓으로 이어 공격·방어·회복을 하고, 예고된 적의 공격에 대응하며 20개 스테이지를 내려가는 턴제 퍼즐 던전 RPG.",
    "applicationCategory": "GameApplication",
    "genre": ["Puzzle", "Role-playing", "Roguelike"],
    "gamePlatform": "Web browser",
@@ -57,11 +57,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="민트 던전" data-i18n-content="meta.appleTitle">
-<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.1.0">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=1.1.0">
-<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.1.0">
-<link rel="stylesheet" href="style.css?v=1.1.0">
-<link rel="stylesheet" href="assets/brand.css?v=1.1.0">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.2.0">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=1.2.0">
+<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.2.0">
+<link rel="stylesheet" href="style.css?v=1.2.0">
+<link rel="stylesheet" href="assets/brand.css?v=1.2.0">
 <!-- AdSense — site ownership + Auto ads. Do not remove: without this tag Google cannot verify the site. -->
 <meta name="google-adsense-account" content="ca-pub-4329093663684341">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4329093663684341" crossorigin="anonymous"></script>
@@ -117,7 +117,7 @@
       <span class="hud-title">Mono<span>Mint</span></span>
     </a>
     <div class="hud-right">
-      <span class="mm-pill hud-pill">v1.1.0</span>
+      <span class="mm-pill hud-pill">v1.2.0</span>
       <button class="icon-btn" id="soundBtn" type="button" aria-pressed="true" aria-label="소리 끄기" data-i18n-aria-label="a11y.soundOff">
         <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/>
@@ -157,6 +157,16 @@
     <p class="best-line" id="startBest" aria-live="polite"></p>
     <span class="codex-done" id="codexChip" data-i18n="codex.done" hidden>도감 완성</span>
 
+    <section class="diff" aria-labelledby="diffLabel">
+      <p class="diff-k" id="diffLabel" data-i18n="diff.label">난이도</p>
+      <div class="diff-row" role="radiogroup" aria-labelledby="diffLabel" id="diffRow">
+        <button class="diff-opt" type="button" role="radio" aria-checked="false" data-diff="easy" data-i18n="diff.easy">순한 민트</button>
+        <button class="diff-opt" type="button" role="radio" aria-checked="true" data-diff="normal" data-i18n="diff.normal">기본</button>
+        <button class="diff-opt" type="button" role="radio" aria-checked="false" data-diff="hard" data-i18n="diff.hard">진한 민트</button>
+      </div>
+      <p class="diff-line" id="diffLine" aria-live="polite"></p>
+    </section>
+
     <div class="start-actions">
       <button class="mm-btn big-btn" id="playBtn" type="button" data-i18n="start.play">모험 시작</button>
       <button class="mm-btn mm-btn--ghost big-btn" id="newRunBtn" type="button" data-i18n="start.newRun" hidden>새로 시작</button>
@@ -183,9 +193,10 @@
       <div class="enemy-art" id="enemyArt" aria-hidden="true"></div>
       <div class="enemy-info">
         <p class="enemy-top">
-          <span class="stage-tag" id="stageTag">스테이지 1/10</span>
+          <span class="stage-tag" id="stageTag">스테이지 1/20</span>
           <span class="boss-tag" id="bossTag" hidden>BOSS</span>
           <span class="daily-tag" id="dailyTag" data-i18n="daily.tag" hidden>오늘의 던전</span>
+          <span class="diff-tag" id="diffTag" hidden></span>
         </p>
         <h2 class="enemy-name" id="enemyName">미끄럼 슬라임</h2>
         <div class="bar bar--enemy" role="meter" aria-valuemin="0" id="enemyBar">
@@ -314,9 +325,9 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="i18n.js?v=1.1.0"></script>
-<script src="assets/i18n.js?v=1.1.0"></script>
-<script src="core.js?v=1.1.0"></script>
-<script src="game.js?v=1.1.0"></script>
+<script src="i18n.js?v=1.2.0"></script>
+<script src="assets/i18n.js?v=1.2.0"></script>
+<script src="core.js?v=1.2.0"></script>
+<script src="game.js?v=1.2.0"></script>
 </body>
 </html>
