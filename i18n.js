@@ -10,8 +10,8 @@ window.MM_I18N = {
     'ui.lang.switchToKo': 'Language: English. 한국어로 보기.',
 
     'a11y.portal': 'MonoMint 포털로 이동',
-    'a11y.soundOn': '소리 켜기',
-    'a11y.soundOff': '소리 끄기',
+    'a11y.soundOn': '소리·진동 켜기',
+    'a11y.soundOff': '소리·진동 끄기',
     'a11y.board': '6×6 퍼즐 판. 같은 심볼을 상하좌우로 이어 3칸 이상 그으세요. 방향키로 움직이고 Enter로 잇기·확정, Esc로 취소.',
     'a11y.enemy': '적 정보',
     'a11y.me': '내 상태',
@@ -222,6 +222,12 @@ window.MM_I18N = {
     'foot.back': '← MonoMint',
     'foot.guide': '가이드·공략',
 
+    'start.first': '첫 판은 30초 안내와 함께 시작해요. 언제든 건너뛸 수 있어요.',
+    'coach.skip': '건너뛰기',
+    'coach.s1': '반짝이는 {sym} {n}칸을 손가락 한 번에 이어 보세요. 손을 떼면 발동해요.',
+    'coach.s2': '위의 빨간 숫자가 적의 다음 공격이에요. 방패를 이으면 그만큼 막아요.',
+    'coach.s3': '보라 마나를 모으면 아래 스킬을 쓸 수 있어요. 스킬을 써도 그 턴의 한 붓은 그대로예요.',
+
     'guide.banner': '',
     'guide.play': '지금 플레이',
     'guide.top': 'NO.09 · MINT DUNGEON'
@@ -237,8 +243,8 @@ window.MM_I18N = {
     'ui.lang.switchToKo': 'Language: English. 한국어로 보기.',
 
     'a11y.portal': 'Go to the MonoMint portal',
-    'a11y.soundOn': 'Turn sound on',
-    'a11y.soundOff': 'Turn sound off',
+    'a11y.soundOn': 'Turn sound and vibration on',
+    'a11y.soundOff': 'Turn sound and vibration off',
     'a11y.board': '6 by 6 puzzle board. Link 3 or more matching symbols up, down, left or right. Arrow keys move, Enter links and confirms, Esc cancels.',
     'a11y.enemy': 'Enemy',
     'a11y.me': 'Your status',
@@ -448,6 +454,12 @@ window.MM_I18N = {
 
     'foot.back': '← MonoMint',
     'foot.guide': 'Guide & tips',
+
+    'start.first': 'Your first run starts with a 30-second guide. You can skip it any time.',
+    'coach.skip': 'Skip',
+    'coach.s1': 'Link the {n} glowing {sym} tiles in one swipe. Lift your finger to fire.',
+    'coach.s2': "The red number up top is the enemy's next hit. Link shields to block that much.",
+    'coach.s3': 'Collect violet mana to use a skill below. A skill does not use up your stroke for the turn.',
 
     'guide.banner': 'This guide is written in Korean for now.',
     'guide.play': 'Play now',

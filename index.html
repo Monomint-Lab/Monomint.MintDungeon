@@ -57,11 +57,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="민트 던전" data-i18n-content="meta.appleTitle">
-<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.3.0">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=1.3.0">
-<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.3.0">
-<link rel="stylesheet" href="style.css?v=1.3.0">
-<link rel="stylesheet" href="assets/brand.css?v=1.3.0">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.4.0">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=1.4.0">
+<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.4.0">
+<link rel="stylesheet" href="style.css?v=1.4.0">
+<link rel="stylesheet" href="assets/brand.css?v=1.4.0">
 <!-- AdSense — site ownership + Auto ads. Do not remove: without this tag Google cannot verify the site. -->
 <meta name="google-adsense-account" content="ca-pub-4329093663684341">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4329093663684341" crossorigin="anonymous"></script>
@@ -118,7 +118,7 @@
     </a>
     <div class="hud-right">
       <span class="mm-pill hud-pill">v1.2.0</span>
-      <button class="icon-btn" id="soundBtn" type="button" aria-pressed="true" aria-label="소리 끄기" data-i18n-aria-label="a11y.soundOff">
+      <button class="icon-btn" id="soundBtn" type="button" aria-pressed="true" aria-label="소리·진동 끄기" data-i18n-aria-label="a11y.soundOff">
         <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/>
           <path d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M18.2 6.2a8 8 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
@@ -169,6 +169,7 @@
 
     <div class="start-actions">
       <button class="mm-btn big-btn" id="playBtn" type="button" data-i18n="start.play">모험 시작</button>
+      <p class="first-line" id="firstLine" data-i18n="start.first" hidden>첫 판은 30초 안내와 함께 시작해요. 언제든 건너뛸 수 있어요.</p>
       <button class="mm-btn mm-btn--ghost big-btn" id="newRunBtn" type="button" data-i18n="start.newRun" hidden>새로 시작</button>
     </div>
 
@@ -212,9 +213,14 @@
       </div>
     </section>
 
+    <div class="coach" id="coach" role="status" aria-live="polite" hidden>
+      <p class="coach-text"><span class="coach-step" id="coachStep">1/3</span> <span id="coachText"></span></p>
+      <button class="coach-skip" id="coachSkip" type="button" data-i18n="coach.skip">건너뛰기</button>
+    </div>
+
     <div class="board-wrap">
       <div class="board" id="board" tabindex="0" role="application" aria-roledescription="puzzle" aria-label="6×6 퍼즐 판" data-i18n-aria-label="a11y.board"></div>
-      <svg class="trail" id="trail" viewBox="0 0 600 600" preserveAspectRatio="none" aria-hidden="true"><polyline id="trailLine" points=""/></svg>
+      <svg class="trail" id="trail" viewBox="0 0 600 600" preserveAspectRatio="none" aria-hidden="true"><polyline class="hint-line" id="hintLine" points=""/><polyline id="trailLine" points=""/></svg>
       <div class="floats" id="floats" aria-hidden="true"></div>
     </div>
 
@@ -231,6 +237,7 @@
         <span class="chip chip--mp"><svg aria-hidden="true"><use href="#sym-m"/></svg><b id="mpVal">0</b>/10</span>
         <span class="chip chip--gold"><svg aria-hidden="true"><use href="#sym-c"/></svg><b id="goldVal">0</b></span>
         <span class="chip chip--status" id="statusChip" hidden></span>
+        <button class="ghost-small give-up" id="giveUpBtn" type="button" data-i18n="btn.giveUp">포기</button>
       </div>
       <p class="relic-row" id="relicRow" hidden></p>
     </section>
@@ -240,10 +247,6 @@
       <button class="skill" type="button" data-skill="barrier"><span class="skill-k">2</span><b data-i18n="skill.barrier">방벽</b><span class="skill-cost">6 MP</span><span class="skill-hint" id="hintBarrier"></span></button>
       <button class="skill" type="button" data-skill="cleanse"><span class="skill-k">3</span><b data-i18n="skill.cleanse">정화</b><span class="skill-cost">8 MP</span><span class="skill-hint" data-i18n="skill.cleanse.hint">회복 35%</span></button>
     </section>
-
-    <div class="battle-foot">
-      <button class="ghost-small" id="giveUpBtn" type="button" data-i18n="btn.giveUp">포기</button>
-    </div>
   </main>
 
   <footer class="mm-foot mm-foot--compact foot">
@@ -325,9 +328,9 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="i18n.js?v=1.3.0"></script>
-<script src="assets/i18n.js?v=1.3.0"></script>
-<script src="core.js?v=1.3.0"></script>
-<script src="game.js?v=1.3.0"></script>
+<script src="i18n.js?v=1.4.0"></script>
+<script src="assets/i18n.js?v=1.4.0"></script>
+<script src="core.js?v=1.4.0"></script>
+<script src="game.js?v=1.4.0"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Mint Dungeon — itch.io HTML5 package (v1.3.0).
+/* Mint Dungeon — itch.io HTML5 package (v1.4.0).
    Usage: node tools/build-itch.mjs [outDir=dist]
    Writes dist/mint-dungeon-itch-v<version>.zip with index.html at the root,
    as itch.io asks for HTML5 uploads. Uses only Node built-ins (no zip tool).
