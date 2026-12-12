@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060809">
+<meta name="description" content="민트 던전 가이드 — 한 붓 긋기 규칙, 길이 배율과 연쇄, 적 10종의 특성과 대응법, 스킬·강화 고르는 법, 초반 공략과 자주 묻는 질문을 한 페이지에 정리했습니다.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MonoMint">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="민트 던전 가이드 · 규칙과 공략 · MonoMint">
+<meta property="og:description" content="한 붓 긋기 규칙, 길이 배율, 적 10종 대응법, 스킬·강화 선택, FAQ.">
+<meta property="og:url" content="https://monomint-lab.github.io/Monomint.MintDungeon/guide.html">
+<meta property="og:image" content="https://monomint-lab.github.io/Monomint.MintDungeon/assets/icon-512.png">
+<meta name="twitter:card" content="summary">
+<title>민트 던전 가이드 — 규칙·공략·FAQ · MonoMint</title>
+<link rel="canonical" href="https://monomint-lab.github.io/Monomint.MintDungeon/guide.html">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "Article",
+   "@id": "https://monomint-lab.github.io/Monomint.MintDungeon/guide.html#article",
+   "headline": "민트 던전 가이드 — 규칙·공략·FAQ",
+   "inLanguage": "ko",
+   "about": { "@id": "https://monomint-lab.github.io/Monomint.MintDungeon/#game" },
+   "publisher": { "@type": "Organization", "name": "MonoMint", "url": "https://monomint-lab.github.io/Monomint.Web-Arcade/" }
+  },
+  {
+   "@type": "FAQPage",
+   "@id": "https://monomint-lab.github.io/Monomint.MintDungeon/guide.html#faq",
+   "mainEntity": [
+    { "@type": "Question", "name": "대각선으로도 이을 수 있나요?", "acceptedAnswer": { "@type": "Answer", "text": "아니요. 상하좌우로 맞닿은 칸만 이어집니다. 대각선 이동은 받지 않고, 한 번 지난 칸으로 다시 돌아갈 수도 없습니다. 바로 앞 칸으로 되돌아가면 마지막 칸만 취소됩니다." } },
+    { "@type": "Question", "name": "다른 심볼이 섞인 선은 어떻게 되나요?", "acceptedAnswer": { "@type": "Answer", "text": "한 선 안에서 같은 심볼이 3칸 이상 이어진 구간만 발동합니다. 예를 들어 검 3칸 뒤에 방패 3칸을 이으면 두 구간이 동시에 발동해 1.1배 보너스를 받고, 3칸이 안 되는 구간은 판에 그대로 남습니다." } },
+    { "@type": "Question", "name": "적의 다음 공격 숫자는 정확한가요?", "acceptedAnswer": { "@type": "Answer", "text": "네. 표시된 숫자가 다음 적 턴의 공격력입니다. 내 방어도가 그 숫자보다 크거나 같으면 피해를 받지 않습니다. 중독·화상 같은 지속 피해는 방어도와 상관없이 따로 들어옵니다." } },
+    { "@type": "Question", "name": "쓸 수 있는 수가 없으면 어떻게 되나요?", "acceptedAnswer": { "@type": "Answer", "text": "같은 심볼 3칸을 이을 수 있는 자리가 하나도 없으면 판을 자동으로 섞습니다. 섞인 판에도 반드시 둘 수 있는 수가 하나 이상 있습니다." } },
+    { "@type": "Question", "name": "골드는 언제 들어오나요?", "acceptedAnswer": { "@type": "Answer", "text": "동전 심볼로 모은 골드와 적이 주는 골드는 스테이지를 클리어할 때 함께 들어옵니다. 그 골드로 다음 스테이지 전에 강화 하나를 사거나, 무료로 HP 30%를 회복할 수 있습니다." } },
+    { "@type": "Question", "name": "앱을 닫아도 이어서 할 수 있나요?", "acceptedAnswer": { "@type": "Answer", "text": "네. 매 턴이 끝날 때 진행 상황을 이 브라우저에 저장합니다. 같은 기기·같은 브라우저로 다시 열면 시작 화면에서 이어하기를 고를 수 있습니다. 서버에는 아무것도 보내지 않습니다." } },
+    { "@type": "Question", "name": "돈을 내야 하거나 광고를 봐야 하나요?", "acceptedAnswer": { "@type": "Answer", "text": "아니요. 무료이고 결제나 로그인이 없습니다. 보상형 광고처럼 광고를 봐야 진행되는 구조도 없습니다. 사이트 운영을 위한 일반 광고가 페이지에 보일 수는 있습니다." } },
+    { "@type": "Question", "name": "몇 스테이지까지 가면 잘한 건가요?", "acceptedAnswer": { "@type": "Answer", "text": "처음 10분 안에 스테이지 3~5에 닿는 것을 기준으로 맞췄습니다. 스테이지 5의 보스 미로지기를 넘기면 충분히 잘한 판이고, 스테이지 10의 민트 크라운까지 쓰러뜨리면 던전 클리어입니다." } }
+   ]
+  }
+ ]
+}
+</script>
+<!-- Google Analytics 4 (G-SLP33NQ8TS) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-SLP33NQ8TS"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-SLP33NQ8TS');
+</script>
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.0.0">
+<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.0.0">
+<link rel="stylesheet" href="assets/brand.css?v=1.0.0">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; background: var(--mm-bg); color: var(--mm-ink);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue",
+      Arial, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased; line-height: 1.7; overflow-x: hidden;
+  }
+  a { color: #9fe9d9; }
+  :focus-visible { outline: 2px solid var(--mm-mint); outline-offset: 2px; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 24px 18px 64px; }
+  .hero { padding: 12px 0 24px; border-bottom: 1px solid var(--mm-line); margin-bottom: 28px; }
+  .hero h1 { margin: 8px 0 10px; }
+  .hero p { margin: 0; color: var(--mm-soft); }
+  section { margin-bottom: 30px; }
+  section h2 { margin: 0 0 12px; color: var(--mm-ink); }
+  .card { background: var(--mm-card); border: 1px solid var(--mm-line); border-radius: 20px; padding: 18px 20px; margin-bottom: 12px; overflow-x: auto; }
+  .card p { margin: 0 0 10px; color: var(--mm-soft); }
+  .card p:last-child { margin-bottom: 0; }
+  .card b { color: var(--mm-ink); }
+  .card ul, .card ol { margin: 4px 0 0; padding-left: 20px; }
+  .card li { color: var(--mm-soft); margin-bottom: 10px; }
+  .card li:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--mm-line); vertical-align: top; }
+  th { color: var(--mm-dim); font-size: 12px; font-weight: 700; }
+  td { color: var(--mm-soft); }
+  tr:last-child td { border-bottom: none; }
+  .mint { color: var(--mm-mint); font-weight: 800; }
+  .coral { color: var(--mm-coral); font-weight: 800; }
+  code { font-size: 13px; color: #cfe9e2; background: rgba(255,255,255,.05); padding: 1px 5px; border-radius: 5px; }
+  @media (max-width: 400px) { table { font-size: 12.5px; } th, td { padding: 9px 5px; } }
+  details { background: var(--mm-card); border: 1px solid var(--mm-line); border-radius: 14px; padding: 6px 18px; margin-bottom: 10px; }
+  summary { cursor: pointer; font-weight: 700; color: var(--mm-ink); min-height: 44px; display: flex; align-items: center; }
+  details p { margin: 4px 0 12px; color: var(--mm-soft); font-size: 14px; }
+  .mm-navlink, .mm-foot-links a { min-height: 44px; display: inline-flex; align-items: center; }
+  .mm-brand { min-height: 44px; }
+  .mm-dock .mm-btn { min-height: 48px; }
+</style>
+<!-- AdSense — site ownership + Auto ads. Do not remove: without this tag Google cannot verify the site. -->
+<meta name="google-adsense-account" content="ca-pub-4329093663684341">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4329093663684341" crossorigin="anonymous"></script>
+</head>
+<body>
+
+<header class="mm-top">
+  <div class="mm-top-in">
+    <a class="mm-brand" href="https://monomint-lab.github.io/Monomint.Web-Arcade/">
+      <svg class="mm-mark" viewBox="0 0 48 48" aria-hidden="true">
+        <rect x="4" y="4" width="40" height="40" rx="6" fill="none" stroke="#38f2c7" stroke-width="3.4"/>
+        <path d="M12.6 33.4V15L24 27.1 35.4 15v18.4" fill="none" stroke="#f1f5f9"
+              stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="36.2" cy="10.6" r="1.9" fill="#38f2c7"/>
+      </svg>
+      <span class="mm-brand-txt">
+        <b>Mono<span>Mint</span></b>
+        <i>NO.09 · MINT DUNGEON</i>
+      </span>
+    </a>
+    <div class="mm-top-right">
+      <span class="mm-pill">v1.0.0</span>
+      <a class="mm-navlink mm-navlink--mint" href="./">지금 플레이</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Shown only to an English visitor: the guide itself is Korean for now. -->
+  <div id="enNotice" hidden style="margin:0 0 18px;padding:11px 14px;border:1px solid rgba(56,242,199,.35);border-left:3px solid #38f2c7;border-radius:10px;background:rgba(56,242,199,.07);color:#cfe9e2;font-size:12.5px;line-height:1.6;">
+    This guide is written in Korean for now. <a href="./">Back to the game →</a>
+  </div>
+
+  <div class="hero">
+    <p class="mm-cap mm-cap--tint">GUIDE · 민트 던전</p>
+    <h1 class="mm-h1">민트 던전 가이드 — 한 붓으로 던전 끝까지 가는 법</h1>
+    <p class="mm-body">민트 던전은 6×6 판에서 같은 심볼을 손가락 한 번에 이어 공격하고 막는 턴제 퍼즐 던전입니다. 적은 다음에 얼마나 세게 칠지 미리 보여 주고, 나는 그 숫자를 보고 칠지 막을지 정합니다. 이 페이지에는 기본 규칙, 피해가 계산되는 방식, 적 10종의 특성과 대응법, 스킬과 강화를 고르는 법, 초반 공략, 자주 묻는 질문을 정리했습니다.</p>
+  </div>
+
+  <section>
+    <h2 class="mm-h2">01 · 민트 던전은 어떤 게임인가</h2>
+    <div class="card">
+      <p>던전은 <b>스테이지 10개</b>로 되어 있고, 스테이지마다 적이 한 마리 나옵니다. 스테이지 5와 10은 <b>보스</b>입니다. 내 턴에 판 위에 선을 하나 그으면 그 선이 지나간 심볼들이 터지면서 효과가 나고, 빈자리는 위에서 새 심볼이 떨어져 채웁니다. 그다음 적이 예고했던 공격을 합니다. 이렇게 한 턴씩 주고받다가 적의 HP를 0으로 만들면 스테이지 클리어입니다.</p>
+      <p>클리어하면 골드를 받고, 다음 스테이지로 가기 전에 강화 하나를 사거나 무료로 회복합니다. 내 HP가 0이 되면 그 판은 끝나고, 도달한 스테이지와 점수가 기록됩니다. 한 판은 보통 3~10분이라 출퇴근길이나 점심시간에 한 판 하기 좋습니다.</p>
+      <p>설치·회원가입·결제가 없고, 기록은 이 브라우저에만 저장됩니다. 휴대폰에서는 한 손 엄지로, PC에서는 마우스나 키보드(방향키·Enter, 스킬은 1·2·3)로 할 수 있습니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="mm-h2">02 · 기본 규칙: 같은 심볼을 한 붓으로</h2>
+    <div class="card">
+      <p>손가락을 떼지 않고 <b>상하좌우로 맞닿은 같은 심볼 3칸 이상</b>을 이으면 발동합니다. 대각선은 안 되고, 지나온 칸으로 다시 갈 수 없습니다. 바로 앞 칸으로 손가락을 되돌리면 마지막 칸이 취소됩니다. 손가락을 떼는 순간 선이 발동합니다. 탭으로 할 때는 칸을 하나씩 누르고, 마지막 칸을 한 번 더 누르면 발동합니다.</p>
+      <p>선을 긋는 동안 판 아래에 <b>예상 효과</b>(피해·방어·회복 숫자)가 미리 나오니, 떼기 전에 확인하세요.</p>
+      <table>
+        <thead><tr><th>심볼</th><th>효과</th><th>기본값</th><th>3칸일 때</th></tr></thead>
+        <tbody>
+          <tr><td class="coral">검</td><td>적에게 피해</td><td>ATK 4</td><td>피해 12</td></tr>
+          <tr><td>방패</td><td>이번 턴 방어도</td><td>DEF 3</td><td>방어 9</td></tr>
+          <tr><td class="mint">물약</td><td>HP 회복</td><td>HEAL 3</td><td>회복 9</td></tr>
+          <tr><td>마나</td><td>MP 충전 (최대 10)</td><td>칸당 +1</td><td>MP +3</td></tr>
+          <tr><td>동전</td><td>골드 (클리어 때 정산)</td><td>칸당 +1</td><td>골드 +3</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="mm-h2">03 · 길게 이을수록 세지는 이유: 배율·동시 발동·연쇄</h2>
+    <div class="card">
+      <p>검·방패·물약은 <code>능력치 × 칸 수 × 길이 배율</code>로 계산합니다. 길이 배율은 3칸 1.0배, 4칸 1.15배, 5칸 1.3배, 6칸 1.45배, 7칸 1.6배, 8칸 이상 1.75배입니다. 그래서 검 3칸은 피해 12지만 검 5칸은 4×5×1.3 = <b>피해 26</b>으로 두 배가 넘습니다.</p>
+      <p>한 선 안에 서로 다른 심볼 구간이 있으면 3칸 이상인 구간이 <b>동시에 발동</b>하고, 2구간이면 1.1배, 3구간 이상이면 1.2배 보너스가 붙습니다. 예를 들어 검 3칸에 이어 방패 3칸을 그으면 피해 13과 방어 9를 한 번에 얻습니다.</p>
+      <p>심볼이 터지고 새 심볼이 떨어지면서 우연히 가로나 세로로 같은 심볼 3개가 맞으면 <b>자동 연쇄</b>가 일어납니다. 연쇄는 효과가 절반이고 한 턴에 최대 3번까지입니다. 연쇄는 덤이니, 노리기보다 지금 가장 긴 선을 찾는 데 집중하세요.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="mm-h2">04 · 적 10종의 특성과 대응법</h2>
+    <div class="card">
+      <p>적은 매 턴 한 번 공격하고, 다음 공격 숫자를 미리 보여 줍니다. 오래 버티는 것을 막기 위해 <b>적은 4턴마다 ATK가 1씩</b> 올라갑니다. 보스는 HP·ATK가 더 높고 골드를 세 배 줍니다.</p>
+      <table>
+        <thead><tr><th>스테이지</th><th>적</th><th>특성</th><th>대응</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>미끄럼 슬라임</td><td>없음</td><td>검으로 빠르게. 규칙 익히기</td></tr>
+          <tr><td>2</td><td>동굴 박쥐</td><td>2턴마다 연격 ×1.5</td><td>연격 턴에 방패 섞기</td></tr>
+          <tr><td>3</td><td>돌 골렘</td><td>3턴마다 방어 태세, 다음 내 턴 피해 50%</td><td>방어 태세 턴엔 회복·마나 모으기</td></tr>
+          <tr><td>4</td><td>가시 덩굴</td><td>피해를 주면 중독(턴당 2, 3턴)</td><td>방패로 0 피해 만들기, 정화로 해제</td></tr>
+          <tr><td>5</td><td class="coral">보스 미로지기</td><td>3턴마다 강타 ×2 예고</td><td>강타 턴에 방벽이나 긴 방패</td></tr>
+          <tr><td>6</td><td>유리 해골</td><td>HP 30% 이하에서 ATK +3</td><td>마무리 구간은 강타로 한 번에</td></tr>
+          <tr><td>7</td><td>물그림자</td><td>내 방어도를 절반 깎고 공격</td><td>방패를 평소의 두 배로 계산</td></tr>
+          <tr><td>8</td><td>철가시 갑충</td><td>한 번에 10 이상 맞으면 3 줄임</td><td>−3은 고정이라 긴 선일수록 손해가 작음</td></tr>
+          <tr><td>9</td><td>잿불 정령</td><td>피해를 주면 화상(턴당 3, 2턴)</td><td>중독과 같은 요령, 정화 MP 남기기</td></tr>
+          <tr><td>10</td><td class="coral">보스 민트 크라운</td><td>HP 66%·33%에서 판 2칸 잠금(2턴)</td><td>잠긴 칸을 피해 선 그리기</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="mm-h2">05 · 스킬과 강화 고르는 법</h2>
+    <div class="card">
+      <p>마나 심볼로 모은 MP로 스킬을 씁니다. 스킬은 <b>한 턴에 한 번</b>, 선을 긋기 전에 쓰며 턴을 넘기지 않습니다.</p>
+      <ul>
+        <li><b>강타 (6 MP)</b> — ATK × 6 피해. 적 HP가 조금 남았을 때 마무리용으로 가장 좋습니다.</li>
+        <li><b>방벽 (6 MP)</b> — 방어 25 + DEF × 2. 보스의 강타 예고 턴에 아껴 두세요.</li>
+        <li><b>정화 (8 MP)</b> — 최대 HP의 35% 회복과 중독·화상 해제. 스테이지 4와 9에서 특히 쓸모 있습니다.</li>
+      </ul>
+      <p>스테이지를 클리어하면 강화 5종 중 3종이 무작위로 나옵니다. 검 연마(30G, ATK +2), 방패 수리(25G, DEF +2), 붕대(25G, 최대 HP +15), 물약 주머니(30G, HEAL +1), 마나 결정(20G, 다음 스테이지 시작 MP +2) 중 하나를 사거나, 무료로 HP 30%를 회복합니다. HP가 절반 아래면 회복을, 여유가 있으면 검 연마나 붕대를 먼저 권합니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="mm-h2">06 · 초반 공략 5가지</h2>
+    <div class="card">
+      <ol>
+        <li><b>떼기 전에 숫자를 본다.</b> 판 아래 예상 피해와 적의 다음 공격 숫자를 나란히 보고, 이번 턴에 쓰러뜨릴 수 없으면 방패를 섞으세요.</li>
+        <li><b>3칸보다 5칸.</b> 길이 배율 때문에 5칸 한 번이 3칸 두 번보다 셉니다. 꺾이는 선도 상하좌우만 맞으면 됩니다.</li>
+        <li><b>마나는 미리 모은다.</b> 보스 앞 스테이지에서 MP를 6 이상 채워 두면 강타 예고 턴을 방벽으로 넘길 수 있습니다.</li>
+        <li><b>동전은 여유 있을 때.</b> 동전 골드는 클리어해야 들어옵니다. 위험한 턴에는 동전보다 방패·물약이 먼저입니다.</li>
+        <li><b>회복은 무료 선택지.</b> 살 강화가 마땅치 않거나 HP가 낮으면 강화 대신 회복 30%를 고르세요.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="mm-h2">07 · 자주 묻는 질문</h2>
+    <details><summary>대각선으로도 이을 수 있나요?</summary><p>아니요. 상하좌우로 맞닿은 칸만 이어집니다. 대각선 이동은 받지 않고, 한 번 지난 칸으로 다시 돌아갈 수도 없습니다. 바로 앞 칸으로 되돌아가면 마지막 칸만 취소됩니다.</p></details>
+    <details><summary>다른 심볼이 섞인 선은 어떻게 되나요?</summary><p>한 선 안에서 같은 심볼이 3칸 이상 이어진 구간만 발동합니다. 예를 들어 검 3칸 뒤에 방패 3칸을 이으면 두 구간이 동시에 발동해 1.1배 보너스를 받고, 3칸이 안 되는 구간은 판에 그대로 남습니다.</p></details>
+    <details><summary>적의 다음 공격 숫자는 정확한가요?</summary><p>네. 표시된 숫자가 다음 적 턴의 공격력입니다. 내 방어도가 그 숫자보다 크거나 같으면 피해를 받지 않습니다. 중독·화상 같은 지속 피해는 방어도와 상관없이 따로 들어옵니다.</p></details>
+    <details><summary>쓸 수 있는 수가 없으면 어떻게 되나요?</summary><p>같은 심볼 3칸을 이을 수 있는 자리가 하나도 없으면 판을 자동으로 섞습니다. 섞인 판에도 반드시 둘 수 있는 수가 하나 이상 있습니다.</p></details>
+    <details><summary>골드는 언제 들어오나요?</summary><p>동전 심볼로 모은 골드와 적이 주는 골드는 스테이지를 클리어할 때 함께 들어옵니다. 그 골드로 다음 스테이지 전에 강화 하나를 사거나, 무료로 HP 30%를 회복할 수 있습니다.</p></details>
+    <details><summary>앱을 닫아도 이어서 할 수 있나요?</summary><p>네. 매 턴이 끝날 때 진행 상황을 이 브라우저에 저장합니다. 같은 기기·같은 브라우저로 다시 열면 시작 화면에서 이어하기를 고를 수 있습니다. 서버에는 아무것도 보내지 않습니다.</p></details>
+    <details><summary>돈을 내야 하거나 광고를 봐야 하나요?</summary><p>아니요. 무료이고 결제나 로그인이 없습니다. 보상형 광고처럼 광고를 봐야 진행되는 구조도 없습니다. 사이트 운영을 위한 일반 광고가 페이지에 보일 수는 있습니다.</p></details>
+    <details><summary>몇 스테이지까지 가면 잘한 건가요?</summary><p>처음 10분 안에 스테이지 3~5에 닿는 것을 기준으로 맞췄습니다. 스테이지 5의 보스 미로지기를 넘기면 충분히 잘한 판이고, 스테이지 10의 민트 크라운까지 쓰러뜨리면 던전 클리어입니다.</p></details>
+  </section>
+
+  <div class="mm-dock">
+    <a class="mm-btn" href="./">▶ 지금 플레이</a>
+  </div>
+</main>
+
+<footer class="mm-foot">
+  <p class="mm-foot-line"><b>MonoMint</b> — 100% 오리지널 코드 · 서버 없음 · 개인정보 수집 없음</p>
+  <p class="mm-foot-note">민트 던전 GUIDE v1.0.0 · 기록은 기기에만 저장됩니다.</p>
+  <p class="mm-foot-links">
+    <a href="https://monomint-lab.github.io/Monomint.Web-Arcade/privacy.html">개인정보처리방침</a>
+    <span aria-hidden="true">·</span>
+    <a href="https://monomint-lab.github.io/Monomint.Web-Arcade/terms.html">이용약관</a>
+    <span aria-hidden="true">·</span>
+    <a href="https://monomint-lab.github.io/Monomint.Web-Arcade/">포털</a>
+  </p>
+</footer>
+
+<script src="assets/i18n.js?v=1.0.0"></script>
+<script>
+  /* English visitors land here from the game's English UI; say so plainly
+     instead of letting them guess why the page is Korean. */
+  (function () {
+    try {
+      if (window.MonoMintI18n && window.MonoMintI18n.lang === 'en') {
+        var n = document.getElementById('enNotice');
+        if (n) { n.hidden = false; }
+      }
+    } catch (e) { /* no banner is better than a broken page */ }
+  })();
+</script>
+</body>
+</html>

@@ -1,1 +1,48 @@
-# Monomint.MintDungeon
+# 민트 던전 · Mint Dungeon (MonoMint NO.09)
+
+같은 심볼을 **한 붓으로 이어** 공격·방어·회복을 하고, 적이 예고한 다음 공격을 보고 칠지 막을지 정하며 10개 스테이지를 내려가는 턴제 퍼즐 던전 RPG입니다.
+
+- 무료 · 설치 없음 · 로그인 없음 · 결제 없음
+- 모바일 한 손(드래그·탭) + PC(마우스·키보드 방향키/Enter, 스킬 1·2·3)
+- 외부 이미지 없음: 인라인 SVG + CSS, 소리는 Web Audio 합성
+- 기록은 이 브라우저 `localStorage`(`monomint.dungeon.v1`)에만 저장, 서버 없음
+- KO/EN 전환 (가이드는 한국어)
+
+설계: [`docs/GDD.md`](docs/GDD.md) · 변경 기록: [`CHANGELOG.md`](CHANGELOG.md)
+
+## 실행
+
+정적 파일이라 빌드가 없습니다. 아무 정적 서버로 루트를 열면 됩니다.
+
+```bash
+npx http-server -p 8080 .
+# http://localhost:8080/
+```
+
+## 검증
+
+```bash
+node --test tests/*.test.js          # 규칙 엔진 테스트
+node tools/sim.js 200 1              # 밸런스 시뮬레이션 (봇 200판)
+NODE_PATH=<jsdom 설치 경로> node tools/smoke-dom.mjs   # 브라우저 없이 화면 흐름 스모크
+node tools/qa.mjs                    # Playwright 실브라우저 QA (390/320/1280 × KO/EN)
+```
+
+## 파일
+
+| 파일 | 역할 |
+| --- | --- |
+| `core.js` | 규칙·수치·시드·적 패턴 (순수 함수, Node/브라우저 공용) |
+| `game.js` | 화면·입력·소리·저장·GA4 이벤트·광고 자리 훅(꺼짐) |
+| `i18n.js` | KO/EN 사전 (`assets/i18n.js`보다 먼저 로드) |
+| `index.html`, `style.css` | 게임 화면 |
+| `guide.html` | 가이드·공략·FAQ |
+| `assets/` | MonoMint 공용 brand.css·i18n.js·아이콘 (Web-Arcade에서 복사) |
+
+## 원칙
+
+100% 오리지널 코드와 그림 · 개인정보 수집 없음(GA4 외 추적 없음) · 도박·현금성 보상 없음 · 보상형 광고 없음 · 전투 중 광고 없음.
+
+## 라이선스
+
+MIT — `LICENSE` 참고.
