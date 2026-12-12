@@ -1,4 +1,4 @@
-/* Mint Dungeon — core rules (v1.0.0)
+/* Mint Dungeon — core rules (v1.1.0)
    ---------------------------------------------------------------------------
    Pure game logic: no DOM, no timers, no storage. The page (game.js) and the
    Node tests (tests/core.test.js) both run this same file, so what the tests
@@ -18,13 +18,41 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var W = 6, H = 6, N = W * H;
   var SYMBOLS = ['s', 'b', 'h', 'm', 'c'];
   var LAST_STAGE = 10;
+  var DAILY_LAST = 5;        // the daily dungeon is stages 1-5 on today's seed
   var BOSS_STAGES = [5, 10];
   var MP_MAX = 10;
   var BOSS_HP = 1.25;  // GDD §5-5 knob: first playtest may lower this to 1.10
+
+  /* ---------- Phase 2: permanent upgrades (bought with banked gold) ----------
+     Each has 10 levels; level L costs round(20 × 1.35^L). Bonus per level is
+     in metaBonus(). They apply to normal runs only — the daily dungeon starts
+     everyone from the same base stats. */
+  var META = ['atk', 'def', 'hp', 'heal', 'mp', 'gold'];
+  var META_MAX = 10;
+  function metaCost(lv) { return lv >= META_MAX ? Infinity : Math.round(20 * Math.pow(1.35, lv)); }
+  function metaBonus(id, lv) {
+    lv = Math.max(0, Math.min(META_MAX, lv | 0));
+    switch (id) {
+      case 'atk': return Math.floor(lv / 2);     // +1 ATK every 2 levels (max +5)
+      case 'def': return Math.floor(lv / 2);     // +1 DEF every 2 levels (max +5)
+      case 'hp': return lv * 5;                  // +5 max HP a level (max +50)
+      case 'heal': return Math.floor(lv / 3);    // +1 HEAL every 3 levels (max +3)
+      case 'mp': return lv;                      // +1 starting MP a level (max 10)
+      case 'gold': return lv * 10;               // +10% gold from clears a level (max +100%)
+      default: return 0;
+    }
+  }
+
+  /* ---------- Phase 2: relics (pick 1 of 3 after clearing stage 3, 6, 9) ---------- */
+  var RELICS = ['opener', 'moss', 'spill', 'echo', 'purse', 'herald',
+                'edge', 'focus', 'vial', 'spring', 'salve', 'haggle'];
+  var RELIC_STAGES = [3, 6, 9];
+  function hasRelic(run, id) { return !!(run && run.relics && run.relics.indexOf(id) >= 0); }
+  function dailySeed(day) { return fnv1a('daily:' + day); }
 
   /* ---------- seeded random ---------- */
 
@@ -219,14 +247,18 @@
   function effectOf(segments, stats, chain) {
     var out = { dmg: 0, block: 0, heal: 0, mp: 0, coins: 0 };
     var g = chain ? 1 : groupMult(segments.length);
+    var half = hasRelic(stats, 'echo') ? 0.75 : 0.5;     // relic: chains at 75%
     for (var i = 0; i < segments.length; i++) {
       var s = segments[i], n = s.cells.length;
-      var m = chain ? 0.5 : lengthMult(n);
-      if (s.sym === 's') out.dmg += Math.floor(stats.atk * n * m * g);
+      var m = chain ? half : lengthMult(n);
+      if (s.sym === 's') {
+        out.dmg += Math.floor(stats.atk * n * m * g);
+        if (!chain && n >= 5 && hasRelic(stats, 'edge')) out.dmg += 5;   // relic: 5+ swords +5
+      }
       else if (s.sym === 'b') out.block += Math.floor(stats.def * n * m * g);
       else if (s.sym === 'h') out.heal += Math.floor(stats.heal * n * m * g);
-      else if (s.sym === 'm') out.mp += chain ? Math.floor(n * 0.5) : n;
-      else if (s.sym === 'c') out.coins += chain ? Math.floor(n * 0.5) : n;
+      else if (s.sym === 'm') out.mp += chain ? Math.floor(n * half) : n;
+      else if (s.sym === 'c') out.coins += (chain ? Math.floor(n * half) : n) * (hasRelic(stats, 'purse') ? 2 : 1);
     }
     return out;
   }
@@ -297,21 +329,46 @@
     cleanse: { mp: 8 }
   };
 
+  function skillCost(run, id) {
+    var sk = SKILLS[id];
+    if (!sk) return Infinity;
+    return Math.max(1, sk.mp - (hasRelic(run, 'focus') ? 1 : 0));   // relic: skills −1 MP
+  }
+
   /* ---------- the run ---------- */
 
-  function newRun(seed) {
+  /* opts.mode: 'normal' (stages 1-10, permanent upgrades apply) or 'daily'
+     (stages 1-5, base stats, seed from the date). opts.meta: {atk: lv, ...}. */
+  function newRun(seed, opts) {
+    opts = opts || {};
     seed = (seed >>> 0) || (Math.floor(Math.random() * 4294967296) >>> 0);
+    var daily = opts.mode === 'daily';
+    var meta = daily ? {} : (opts.meta || {});
+    function mb(id) { return metaBonus(id, meta[id] || 0); }
     var run = {
-      v: 1, seed: seed, stage: 1, phase: 'battle',
-      hp: 100, maxHp: 100, atk: 4, def: 3, heal: 3,
-      mp: 0, gold: 0, coins: 0, block: 0,
+      v: 2, seed: seed, mode: daily ? 'daily' : 'normal', day: daily ? String(opts.day || '') : '',
+      lastStage: daily ? DAILY_LAST : LAST_STAGE,
+      stage: 1, phase: 'battle',
+      hp: 100 + mb('hp'), maxHp: 100 + mb('hp'),
+      atk: 4 + mb('atk'), def: 3 + mb('def'), heal: 3 + mb('heal'),
+      mp: Math.min(MP_MAX, mb('mp')), gold: 0, coins: 0, block: 0, goldPct: mb('gold'), earned: 0,
       poison: { turns: 0, dmg: 0 }, burn: { turns: 0, dmg: 0 },
-      mpNext: 0, skillUsed: false,
+      mpNext: 0, skillUsed: false, relics: [], relicOffers: null,
       bossKills: 0, cleared: 0, turns: 0, stageTurns: 0,
       offers: null, result: null
     };
     startStage(run, 1);
     return run;
+  }
+
+  /* A v1 save (Phase 1) has no Phase 2 fields; fill them so it keeps playing. */
+  function upgradeRun(run) {
+    if (!run || typeof run !== 'object') return null;
+    if (run.v === 1) {
+      run.v = 2; run.mode = 'normal'; run.day = ''; run.lastStage = LAST_STAGE;
+      run.goldPct = 0; run.earned = run.gold || 0; run.relics = []; run.relicOffers = null;
+    }
+    return run.v === 2 ? run : null;
   }
 
   function startStage(run, stage) {
@@ -320,7 +377,7 @@
     run.enemy = enemyFor(stage);
     run.block = 0;
     run.coins = 0;
-    run.mp = Math.min(MP_MAX, run.mp + run.mpNext);
+    run.mp = Math.min(MP_MAX, run.mp + run.mpNext + (isBoss(stage) && hasRelic(run, 'herald') ? 5 : 0));
     run.mpNext = 0;
     run.skillUsed = false;
     run.stageTurns = 0;
@@ -346,6 +403,7 @@
     var dealt = hitEnemy(run, gain.dmg);
     var before = run.hp;
     run.hp = Math.min(run.maxHp, run.hp + gain.heal);
+    if (hasRelic(run, 'spill')) gain.block += gain.heal - (run.hp - before);   // relic: overheal → block
     run.block += gain.block;
     run.mp = Math.min(MP_MAX, run.mp + gain.mp);
     run.coins += gain.coins;
@@ -385,7 +443,9 @@
     var log = emptyLog();
     log.segments = read.segments.map(function (s) { return { sym: s.sym, n: s.cells.length }; });
 
-    applyGain(run, effectOf(read.segments, run, false), log);
+    var first = effectOf(read.segments, run, false);
+    if (run.stageTurns === 0 && hasRelic(run, 'opener')) first.dmg *= 2;   // relic: first stroke ×2
+    applyGain(run, first, log);
     var removed = [];
     read.segments.forEach(function (s) { removed = removed.concat(s.cells); });
     log.removed = removed;
@@ -424,37 +484,62 @@
     ev.blocked = Math.min(run.block, it.dmg);
     ev.taken = it.dmg - ev.blocked;
     run.hp = Math.max(0, run.hp - ev.taken);
-    if (it.poison && ev.taken > 0) { run.poison = { turns: 3, dmg: 2 }; ev.status = 'poison'; }
-    if (it.burn && ev.taken > 0) { run.burn = { turns: 2, dmg: 3 }; ev.status = 'burn'; }
+    var salve = hasRelic(run, 'salve') ? 1 : 0;   // relic: poison and burn tick 1 less
+    if (it.poison && ev.taken > 0) { run.poison = { turns: 3, dmg: 2 - salve }; ev.status = 'poison'; }
+    if (it.burn && ev.taken > 0) { run.burn = { turns: 2, dmg: 3 - salve }; ev.status = 'burn'; }
     /* damage over time ticks at the end of the enemy turn and ignores block */
     if (run.hp > 0 && run.poison.turns > 0) { run.hp = Math.max(0, run.hp - run.poison.dmg); ev.dot += run.poison.dmg; run.poison.turns--; }
     if (run.hp > 0 && run.burn.turns > 0) { run.hp = Math.max(0, run.hp - run.burn.dmg); ev.dot += run.burn.dmg; run.burn.turns--; }
     if (it.guardNext) { e.guard = true; ev.guard = true; }
     for (var i = 0; i < N; i++) if (run.locks[i] > 0) run.locks[i]--;
-    run.block = 0;
+    /* relic: up to 5 unused block carries over */
+    run.block = hasRelic(run, 'moss') ? Math.min(5, Math.max(0, run.block - ev.blocked)) : 0;
+    if (run.hp > 0 && hasRelic(run, 'spring')) run.mp = Math.min(MP_MAX, run.mp + 1);   // relic: MP +1 a turn
     e.turn++;
     log.enemy = ev;
   }
 
   function clearStage(run, rng, log) {
     log.cleared = true;
-    run.gold += run.enemy.gold + run.coins;
-    log.goldGain = run.enemy.gold + run.coins;
+    var gain = Math.floor((run.enemy.gold + run.coins) * (1 + (run.goldPct || 0) / 100));
+    run.gold += gain;
+    run.earned = (run.earned || 0) + gain;
+    log.goldGain = gain;
+    log.killed = run.enemy.id;
     run.coins = 0;
     run.cleared++;
     if (run.enemy.boss) run.bossKills++;
     run.poison = { turns: 0, dmg: 0 };
     run.burn = { turns: 0, dmg: 0 };
-    if (run.stage >= LAST_STAGE) { endRun(run, true); return; }
+    if (run.stage >= (run.lastStage || LAST_STAGE)) { endRun(run, true); return; }
     var pool = UPGRADES.map(function (u) { return u.id; });
     var offers = [];
     while (offers.length < 3) offers.push(pool.splice(rng.int(pool.length), 1)[0]);
     run.offers = offers;
-    run.phase = 'shop';
+    if (RELIC_STAGES.indexOf(run.stage) >= 0) {
+      var rp = RELICS.filter(function (id) { return !hasRelic(run, id); });
+      var ro = [];
+      while (ro.length < 3 && rp.length) ro.push(rp.splice(rng.int(rp.length), 1)[0]);
+      run.relicOffers = ro;
+      run.phase = ro.length ? 'relic' : 'shop';
+    } else run.phase = 'shop';
   }
 
-  function upgradeCost(id) {
-    for (var i = 0; i < UPGRADES.length; i++) if (UPGRADES[i].id === id) return UPGRADES[i].cost;
+  /* Take one of the three relics; the shop follows. */
+  function pickRelic(run, id) {
+    if (run.phase !== 'relic') return { ok: false, reason: 'phase' };
+    if (!run.relicOffers || run.relicOffers.indexOf(id) < 0) return { ok: false, reason: 'offer' };
+    run.relics.push(id);
+    if (id === 'purse') run.heal = Math.max(1, run.heal - 1);   // the price of double coins
+    run.relicOffers = null;
+    run.phase = 'shop';
+    return { ok: true };
+  }
+
+  function upgradeCost(id, run) {
+    for (var i = 0; i < UPGRADES.length; i++) {
+      if (UPGRADES[i].id === id) return Math.max(0, UPGRADES[i].cost - (hasRelic(run, 'haggle') ? 5 : 0));
+    }
     return Infinity;
   }
 
@@ -462,10 +547,11 @@
   function choose(run, id) {
     if (run.phase !== 'shop') return { ok: false, reason: 'phase' };
     if (id === 'rest') {
-      run.hp = Math.min(run.maxHp, run.hp + Math.floor(run.maxHp * 0.3));
+      var pct = hasRelic(run, 'vial') ? 0.45 : 0.3;   // relic: rest heals 45%
+      run.hp = Math.min(run.maxHp, run.hp + Math.floor(run.maxHp * pct));
     } else {
       if (run.offers.indexOf(id) < 0) return { ok: false, reason: 'offer' };
-      var cost = upgradeCost(id);
+      var cost = upgradeCost(id, run);
       if (run.gold < cost) return { ok: false, reason: 'gold' };
       run.gold -= cost;
       if (id === 'atk') run.atk += 2;
@@ -483,8 +569,9 @@
     var sk = SKILLS[id];
     if (!sk) return { ok: false, reason: 'skill' };
     if (run.skillUsed) return { ok: false, reason: 'used' };
-    if (run.mp < sk.mp) return { ok: false, reason: 'mp' };
-    run.mp -= sk.mp;
+    var cost = skillCost(run, id);
+    if (run.mp < cost) return { ok: false, reason: 'mp' };
+    run.mp -= cost;
     run.skillUsed = true;
     var log = emptyLog();
     log.skill = id;
@@ -499,6 +586,11 @@
     var rng = new Rng(run.rng);
     crownCheck(run, rng, log);
     if (run.enemy.hp <= 0) clearStage(run, rng, log);
+    else if (log.locked.length) {
+      /* a lock phase fired by a skill can leave no legal stroke (v1.0.0 bug) */
+      var fixed = ensureMove(run.board, rng, run.locks);
+      run.board = fixed.board; log.reshuffled = fixed.reshuffled;
+    }
     run.rng = rng.s;
     return { ok: true, log: log };
   }
@@ -509,7 +601,8 @@
 
   function endRun(run, won) {
     run.phase = 'over';
-    run.result = { won: won, stage: run.stage, score: score(run), cleared: run.cleared };
+    run.result = { won: won, stage: run.stage, score: score(run), cleared: run.cleared,
+                   earned: run.earned || 0, mode: run.mode || 'normal' };
   }
 
   /* Preview of a stroke while the finger is still down. */
@@ -517,14 +610,18 @@
     var read = readPath(run.board, run.locks, path);
     if (!read.segments.length) return null;
     var g = effectOf(read.segments, run, false);
+    if (run.stageTurns === 0 && hasRelic(run, 'opener')) g.dmg *= 2;
     if (run.enemy.guard) g.dmg = Math.floor(g.dmg * 0.5);
     if (run.enemy.trait === 'shell' && g.dmg >= 10) g.dmg -= 3;
     return g;
   }
 
   return {
-    VERSION: VERSION, W: W, H: H, N: N, SYMBOLS: SYMBOLS, LAST_STAGE: LAST_STAGE, MP_MAX: MP_MAX,
-    UPGRADES: UPGRADES, SKILLS: SKILLS, ENEMIES: ENEMIES,
+    VERSION: VERSION, W: W, H: H, N: N, SYMBOLS: SYMBOLS, LAST_STAGE: LAST_STAGE, DAILY_LAST: DAILY_LAST,
+    MP_MAX: MP_MAX, UPGRADES: UPGRADES, SKILLS: SKILLS, ENEMIES: ENEMIES,
+    META: META, META_MAX: META_MAX, metaCost: metaCost, metaBonus: metaBonus,
+    RELICS: RELICS, RELIC_STAGES: RELIC_STAGES, hasRelic: hasRelic, pickRelic: pickRelic,
+    skillCost: skillCost, dailySeed: dailySeed, upgradeRun: upgradeRun,
     fnv1a: fnv1a, Rng: Rng, stageRng: stageRng,
     lengthMult: lengthMult, groupMult: groupMult,
     adjacent: adjacent, findLines: findLines, hasMove: hasMove, collapse: collapse,

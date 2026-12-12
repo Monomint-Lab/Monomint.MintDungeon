@@ -57,11 +57,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="민트 던전" data-i18n-content="meta.appleTitle">
-<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.0.0">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=1.0.0">
-<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.0.0">
-<link rel="stylesheet" href="style.css?v=1.0.0">
-<link rel="stylesheet" href="assets/brand.css?v=1.0.0">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.1.0">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=1.1.0">
+<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.1.0">
+<link rel="stylesheet" href="style.css?v=1.1.0">
+<link rel="stylesheet" href="assets/brand.css?v=1.1.0">
 <!-- AdSense — site ownership + Auto ads. Do not remove: without this tag Google cannot verify the site. -->
 <meta name="google-adsense-account" content="ca-pub-4329093663684341">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4329093663684341" crossorigin="anonymous"></script>
@@ -93,6 +93,10 @@
       <circle cx="16" cy="16" r="6.6" fill="none" stroke="#060809" stroke-width="1.8" opacity=".45"/>
       <path d="M16 12.2v7.6" stroke="#060809" stroke-width="2" stroke-linecap="round" opacity=".45"/>
     </symbol>
+    <symbol id="ico-relic" viewBox="0 0 32 32">
+      <path d="M16 3 25 9.5 21.5 27h-11L7 9.5Z" fill="currentColor"/>
+      <path d="M7 9.5h18M16 3l-3.5 6.5L16 27l3.5-17.5Z" fill="none" stroke="#060809" stroke-width="1.4" stroke-linejoin="round" opacity=".45"/>
+    </symbol>
     <symbol id="ico-lock" viewBox="0 0 32 32">
       <rect x="8" y="14" width="16" height="12" rx="2.5" fill="currentColor"/>
       <path d="M11.5 14v-3.2a4.5 4.5 0 0 1 9 0V14" fill="none" stroke="currentColor" stroke-width="2.6"/>
@@ -113,7 +117,7 @@
       <span class="hud-title">Mono<span>Mint</span></span>
     </a>
     <div class="hud-right">
-      <span class="mm-pill hud-pill">v1.0.0</span>
+      <span class="mm-pill hud-pill">v1.1.0</span>
       <button class="icon-btn" id="soundBtn" type="button" aria-pressed="true" aria-label="소리 끄기" data-i18n-aria-label="a11y.soundOff">
         <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" fill="currentColor"/>
@@ -151,10 +155,21 @@
     </ol>
 
     <p class="best-line" id="startBest" aria-live="polite"></p>
+    <span class="codex-done" id="codexChip" data-i18n="codex.done" hidden>도감 완성</span>
 
     <div class="start-actions">
       <button class="mm-btn big-btn" id="playBtn" type="button" data-i18n="start.play">모험 시작</button>
       <button class="mm-btn mm-btn--ghost big-btn" id="newRunBtn" type="button" data-i18n="start.newRun" hidden>새로 시작</button>
+    </div>
+
+    <section class="daily" aria-labelledby="dailyBtn">
+      <button class="mm-btn mm-btn--ghost big-btn daily-btn" id="dailyBtn" type="button">오늘의 던전 · 3/3</button>
+      <p class="daily-line" id="dailyLine"></p>
+    </section>
+
+    <div class="row2 start-more">
+      <button class="mm-btn mm-btn--ghost" id="metaBtn" type="button">영구 강화</button>
+      <button class="mm-btn mm-btn--ghost" id="codexBtn" type="button">도감</button>
     </div>
     <a class="text-link" href="guide.html" data-i18n="start.guide">가이드·공략</a>
 
@@ -170,6 +185,7 @@
         <p class="enemy-top">
           <span class="stage-tag" id="stageTag">스테이지 1/10</span>
           <span class="boss-tag" id="bossTag" hidden>BOSS</span>
+          <span class="daily-tag" id="dailyTag" data-i18n="daily.tag" hidden>오늘의 던전</span>
         </p>
         <h2 class="enemy-name" id="enemyName">미끄럼 슬라임</h2>
         <div class="bar bar--enemy" role="meter" aria-valuemin="0" id="enemyBar">
@@ -205,6 +221,7 @@
         <span class="chip chip--gold"><svg aria-hidden="true"><use href="#sym-c"/></svg><b id="goldVal">0</b></span>
         <span class="chip chip--status" id="statusChip" hidden></span>
       </div>
+      <p class="relic-row" id="relicRow" hidden></p>
     </section>
 
     <section class="skills" aria-label="스킬" data-i18n-aria-label="a11y.skills">
@@ -242,6 +259,39 @@
     </div>
   </section>
 
+  <!-- RELIC (after stages 3, 6, 9) -->
+  <section class="overlay" id="relicSheet" role="dialog" aria-modal="true" aria-labelledby="relicTitle" hidden>
+    <div class="panel">
+      <p class="eyebrow">RELIC</p>
+      <h2 class="panel-title" id="relicTitle" data-i18n="relic.title">유물 하나를 고르세요</h2>
+      <p class="panel-hint" data-i18n="relic.hint">이번 모험이 끝날 때까지 효과가 유지돼요</p>
+      <div class="offers" id="relicOffers"></div>
+    </div>
+  </section>
+
+  <!-- PERMANENT UPGRADES -->
+  <section class="overlay" id="metaSheet" role="dialog" aria-modal="true" aria-labelledby="metaTitle" hidden>
+    <div class="panel">
+      <p class="eyebrow">VAULT</p>
+      <h2 class="panel-title" id="metaTitle" data-i18n="meta.title">영구 강화</h2>
+      <p class="panel-sub" id="metaBank"></p>
+      <p class="panel-hint" data-i18n="meta.hint">모험에서 번 골드는 금고에 남아요. 영구 강화는 일반 모험에만 적용돼요.</p>
+      <div class="meta-list" id="metaList"></div>
+      <button class="mm-btn mm-btn--ghost" id="metaClose" type="button" data-i18n="btn.close">닫기</button>
+    </div>
+  </section>
+
+  <!-- CODEX -->
+  <section class="overlay" id="codexSheet" role="dialog" aria-modal="true" aria-labelledby="codexTitle" hidden>
+    <div class="panel panel--tall">
+      <p class="eyebrow">CODEX</p>
+      <h2 class="panel-title" id="codexTitle" data-i18n="codex.title">몬스터 도감</h2>
+      <p class="panel-sub" id="codexCount"></p>
+      <div class="codex-list" id="codexList"></div>
+      <button class="mm-btn mm-btn--ghost" id="codexClose" type="button" data-i18n="btn.close">닫기</button>
+    </div>
+  </section>
+
   <!-- RESULT -->
   <section class="overlay" id="resultSheet" role="dialog" aria-modal="true" aria-labelledby="resultTitle" hidden>
     <div class="panel">
@@ -250,6 +300,7 @@
       <p class="result-score" id="resultScore">0점</p>
       <span class="badge" id="newBest" hidden>NEW BEST</span>
       <p class="panel-sub" id="resultDetail"></p>
+      <p class="panel-sub result-bank" id="resultBank"></p>
       <p class="panel-hint" id="resultBest"></p>
       <button class="mm-btn big-btn" id="againBtn" type="button" data-i18n="result.again">다시 도전</button>
       <div class="row2">
@@ -263,9 +314,9 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="i18n.js?v=1.0.0"></script>
-<script src="assets/i18n.js?v=1.0.0"></script>
-<script src="core.js?v=1.0.0"></script>
-<script src="game.js?v=1.0.0"></script>
+<script src="i18n.js?v=1.1.0"></script>
+<script src="assets/i18n.js?v=1.1.0"></script>
+<script src="core.js?v=1.1.0"></script>
+<script src="game.js?v=1.1.0"></script>
 </body>
 </html>
