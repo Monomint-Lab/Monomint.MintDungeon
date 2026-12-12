@@ -27,7 +27,8 @@ node --test tests/*.test.js          # 규칙 엔진 테스트
 node tools/sim.js 200 1              # 밸런스 시뮬레이션 (봇 200판)
 node tools/sim.js 200 1 6            # 영구 강화 전부 Lv 6일 때
 node tools/sim.js 200 1 0 daily      # 오늘의 던전 규칙
-NODE_PATH=<jsdom 설치 경로> node tools/smoke-dom.mjs   # 브라우저 없이 화면 흐름 스모크
+npm ci                               # jsdom 26 설치 (package.json에 고정)
+node tools/smoke-dom.mjs             # 브라우저 없이 화면 흐름 스모크
 node tools/qa.mjs                    # Playwright 실브라우저 QA (390/320/1280 × KO/EN)
 ```
 
