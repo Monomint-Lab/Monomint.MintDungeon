@@ -18,6 +18,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let fails = 0;
 const fail = m => { fails++; console.log('  FAIL ' + m); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* Wait for the game's turn animation to finish (board loses .is-busy), then
+   a short pause for focus timers. Fixed sleeps alone raced on slow CI runners. */
+async function settle(w, ms) {
+  const board = w.document.getElementById('board');
+  for (let t = 0; board && board.classList.contains('is-busy') && t < 3000; t += 5) await sleep(5);
+  await sleep(ms);
+}
 
 class Local extends ResourceLoader {
   fetch(url, opts) {
@@ -55,7 +62,7 @@ for (const lang of ['ko', 'en']) {
   if (lang === 'en' && !/Mint Dungeon/.test(d.title)) fail('title: ' + d.title);
   if (lang === 'ko' && !/민트 던전/.test(d.title)) fail('title: ' + d.title);
   d.getElementById('playBtn').click();
-  await sleep(20);
+  await settle(w, 20);
   if (d.getElementById('battleScreen').hidden) fail('battle screen did not open');
   const run = w.__md.run;
   // find a stroke of 3
@@ -75,14 +82,14 @@ for (const lang of ['ko', 'en']) {
   for (const i of stroke) { goTo(i); key(w, board, 'Enter'); }
   if (!/\d/.test(d.getElementById('preview').textContent)) fail('preview shows no numbers: ' + d.getElementById('preview').textContent);
   key(w, board, 'Enter'); // fire on the last tile
-  await sleep(50);
+  await settle(w, 50);
   if (w.__md.run.turns !== 1) fail('keyboard stroke did not play a turn');
   if (lang === 'en' && /[가-힣]/.test(d.getElementById('enemyName').textContent)) fail('enemy name not English');
 
   // win the stage with a skill → shop
   w.__md.run.enemy.hp = 1; w.__md.run.mp = 10; w.__md.run.skillUsed = false;
   key(w, d, '1');
-  await sleep(50);
+  await settle(w, 50);
   if (d.getElementById('clearSheet').hidden) fail('clear sheet did not open');
   if (d.querySelectorAll('#offers .offer').length !== 3) fail('expected 3 offers');
   d.getElementById('restBtn').click();
@@ -90,7 +97,7 @@ for (const lang of ['ko', 'en']) {
 
   // switch language mid-run
   w.MonoMintI18n.setLang(lang === 'ko' ? 'en' : 'ko');
-  await sleep(20);
+  await settle(w, 20);
   const nm = d.getElementById('enemyName').textContent;
   if (lang === 'ko' && nm !== 'Cave Bat') fail('language switch did not re-render: ' + nm);
   if (lang === 'en' && nm !== '동굴 박쥐') fail('language switch did not re-render: ' + nm);
@@ -105,7 +112,7 @@ for (const lang of ['ko', 'en']) {
   w.MDCore.startStage(w.__md.run, 3);
   w.__md.run.enemy.hp = 1; w.__md.run.mp = 10; w.__md.run.skillUsed = false;
   key(w, d, '1');
-  await sleep(50);
+  await settle(w, 50);
   if (d.getElementById('relicSheet').hidden) fail('relic sheet did not open after stage 3');
   const relics = d.querySelectorAll('#relicOffers [data-relic]');
   if (relics.length !== 3) fail('expected 3 relic offers');
@@ -119,7 +126,7 @@ for (const lang of ['ko', 'en']) {
 
   // give up → result
   d.getElementById('giveUpBtn').click(); d.getElementById('giveUpBtn').click();
-  await sleep(20);
+  await settle(w, 20);
   if (d.getElementById('resultSheet').hidden) fail('result did not open');
   const after = JSON.parse(w.localStorage.getItem('monomint.dungeon.v1'));
   if (after.run !== null || !after.best) fail('save after run end is wrong');
@@ -133,13 +140,13 @@ for (const lang of ['ko', 'en']) {
   const dailyBtn = d.getElementById('dailyBtn');
   if (!/3/.test(dailyBtn.textContent)) fail('daily button should show 3 tries: ' + dailyBtn.textContent);
   dailyBtn.click();
-  await sleep(20);
+  await settle(w, 20);
   if (d.getElementById('battleScreen').hidden) fail('daily did not open');
   if (d.getElementById('dailyTag').hidden) fail('daily tag hidden');
   if (!/\/5/.test(d.getElementById('stageTag').textContent)) fail('daily stage tag should be /5: ' + d.getElementById('stageTag').textContent);
   if (w.__md.run.atk !== 4) fail('daily must use base stats');
   d.getElementById('giveUpBtn').click(); d.getElementById('giveUpBtn').click();
-  await sleep(20);
+  await settle(w, 20);
   if (!/2/.test(d.getElementById('againBtn').textContent)) fail('daily again should show 2 left: ' + d.getElementById('againBtn').textContent);
   const ds = JSON.parse(w.localStorage.getItem('monomint.dungeon.v1'));
   if (ds.daily.tries !== 1 || ds.drun !== null) fail('daily save wrong');
@@ -172,7 +179,7 @@ for (const lang of ['ko', 'en']) {
   if (d.activeElement.getAttribute('data-diff') !== 'hard') fail('focus should follow the pick');
   if (!/1\.5/.test(d.getElementById('diffLine').textContent)) fail('hard line should mention ×1.5: ' + d.getElementById('diffLine').textContent);
   d.getElementById('playBtn').click();
-  await sleep(20);
+  await settle(w, 20);
   const hr = w.__md.run;
   if (hr.diff !== 'hard') fail('new run should be hard');
   if (!/\/20/.test(d.getElementById('stageTag').textContent)) fail('stage tag should be /20: ' + d.getElementById('stageTag').textContent);
@@ -180,24 +187,24 @@ for (const lang of ['ko', 'en']) {
   w.MDCore.startStage(hr, 14);
   hr.mp = 10; hr.skillUsed = false; hr.atk = 30; hr.hp = 80; hr.enemy.hp = 9999; hr.enemy.maxHp = 9999;
   key(w, d, '1');
-  await sleep(30);
+  await settle(w, 30);
   if (hr.hp !== 72) fail('thornback should reflect 8: hp ' + hr.hp);
   if (!/8/.test(d.getElementById('toast').textContent)) fail('reflect toast missing: ' + d.getElementById('toast').textContent);
   d.getElementById('giveUpBtn').click(); d.getElementById('giveUpBtn').click();
-  await sleep(20);
+  await settle(w, 20);
   d.getElementById('homeBtn').click();
   d.getElementById('playBtn').click();
-  await sleep(20);
+  await settle(w, 20);
   const er = w.__md.run;
   w.MDCore.startStage(er, 11);
   w.MonoMintI18n.setLang(lang);   // re-renders the battle screen
-  await sleep(20);
+  await settle(w, 20);
   const eliteName = d.getElementById('enemyName').textContent;
   if (!(lang === 'ko' ? /강화/.test(eliteName) : /Elite/.test(eliteName))) fail('stage 11 should show an elite: ' + eliteName);
   w.MDCore.startStage(er, 20);
   er.enemy.hp = 1; er.mp = 10; er.skillUsed = false;
   key(w, d, '1');
-  await sleep(50);
+  await settle(w, 50);
   if (d.getElementById('resultSheet').hidden || !er.result || !er.result.won) fail('clearing stage 20 should win');
   if (!/(진한 민트|Strong mint)/.test(d.getElementById('resultDetail').textContent)) fail('result should name the difficulty: ' + d.getElementById('resultDetail').textContent);
   if (w.__md.save.best.diff !== 'hard') fail('best should keep the difficulty');
@@ -214,7 +221,7 @@ for (const lang of ['ko', 'en']) {
   const { d, w, errors } = await open('index.html', 'ko', { v: 1, run: old, best: { stage: 4, score: 500, won: false }, sound: true });
   if (!/스테이지 1/.test(d.getElementById('playBtn').textContent)) fail('v1 run not offered for resume');
   d.getElementById('playBtn').click();
-  await sleep(20);
+  await settle(w, 20);
   if (!w.__md.run || w.__md.run.v !== 3 || w.__md.run.lastStage !== 20 || w.__md.run.diff !== 'normal') fail('v1 run not upgraded');
   if (w.__md.save.best.score !== 500) fail('v1 best lost');
   errors.forEach(e => fail('script error: ' + e));
