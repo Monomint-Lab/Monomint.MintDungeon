@@ -1,4 +1,4 @@
-/* Mint Dungeon — core rules (v1.3.0)
+/* Mint Dungeon — core rules (v1.4.0)
    ---------------------------------------------------------------------------
    Pure game logic: no DOM, no timers, no storage. The page (game.js) and the
    Node tests (tests/core.test.js) both run this same file, so what the tests
@@ -18,7 +18,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '1.3.0';
+  var VERSION = '1.4.0';
   var W = 6, H = 6, N = W * H;
   var SYMBOLS = ['s', 'b', 'h', 'm', 'c'];
   var LAST_STAGE = 20;       // Phase 2b: stages 11-20 (v1.0-1.1 ended at 10)
@@ -703,6 +703,35 @@
     return g;
   }
 
+  /* v1.4.0: a short stroke to suggest (first-run guide, screenshots).
+     Tries every simple path of 3-4 free tiles of one symbol and keeps the
+     one with the best preview; sym limits it to one symbol. Deterministic:
+     ties go to the lower start tile. Returns null when nothing fits. */
+  function hintPath(run, sym) {
+    var best = null, bestV = -1, board = run.board, locks = run.locks;
+    function score(g, s) {
+      return g.dmg * 2 + g.block + g.heal + g.mp + g.coins + (s === 's' ? 0.5 : 0);
+    }
+    function dfs(path) {
+      var s = board[path[0]];
+      if (path.length >= 3) {
+        var g = preview(run, path);
+        if (g) { var v = score(g, s); if (v > bestV) { bestV = v; best = path.slice(); } }
+      }
+      if (path.length >= 4) return;
+      var nb = neighbours(path[path.length - 1]);
+      for (var k = 0; k < nb.length; k++) {
+        var y = nb[k];
+        if (path.indexOf(y) < 0 && !isLocked(locks, y) && board[y] === s) { path.push(y); dfs(path); path.pop(); }
+      }
+    }
+    for (var i = 0; i < N; i++) {
+      if (isLocked(locks, i) || (sym && board[i] !== sym)) continue;
+      dfs([i]);
+    }
+    return best;
+  }
+
   return {
     VERSION: VERSION, W: W, H: H, N: N, SYMBOLS: SYMBOLS, LAST_STAGE: LAST_STAGE, DAILY_LAST: DAILY_LAST,
     MP_MAX: MP_MAX, UPGRADES: UPGRADES, SKILLS: SKILLS, ENEMIES: ENEMIES,
@@ -716,6 +745,6 @@
     adjacent: adjacent, findLines: findLines, hasMove: hasMove, collapse: collapse,
     readPath: readPath, effectOf: effectOf, enemyFor: enemyFor, intent: intent,
     newRun: newRun, startStage: startStage, playerMove: playerMove, castSkill: castSkill,
-    choose: choose, upgradeCost: upgradeCost, score: score, preview: preview
+    choose: choose, upgradeCost: upgradeCost, score: score, preview: preview, hintPath: hintPath
   };
 });

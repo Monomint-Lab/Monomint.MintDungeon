@@ -4,7 +4,8 @@
    jsdom 31.x has no ResourceLoader)
    Plays a turn by keyboard, opens the shop, picks a relic, ends a run,
    plays the daily dungeon, buys a permanent upgrade, opens the codex,
-   picks a difficulty and plays stages 14, 15 and 20, upgrades v1 and v2 saves, switches language, and loads guide.html — failing on
+   picks a difficulty and plays stages 14, 15 and 20, upgrades v1 and v2 saves, switches language,
+   walks the v1.4.0 first-run guide, swipes with fake tile rectangles, and loads guide.html — failing on
    any script error. Layout checks
    (scroll, 44px targets, drag) need tools/qa.mjs with a real browser. */
 import fs from 'node:fs';
@@ -61,10 +62,16 @@ for (const lang of ['ko', 'en']) {
   const { w, d, errors } = await open('index.html', lang);
   if (lang === 'en' && !/Mint Dungeon/.test(d.title)) fail('title: ' + d.title);
   if (lang === 'ko' && !/민트 던전/.test(d.title)) fail('title: ' + d.title);
+  if (d.getElementById('firstLine').hidden) fail('first-run line should show on a fresh start');
   d.getElementById('playBtn').click();
   await settle(w, 20);
   if (d.getElementById('battleScreen').hidden) fail('battle screen did not open');
   const run = w.__md.run;
+  // v1.4.0 first-run guide: step 1 with a glowing suggested stroke
+  if (d.getElementById('coach').hidden) fail('guide should open on the first run');
+  if (d.getElementById('coachStep').textContent !== '1/3') fail('guide should start at 1/3');
+  if (d.querySelectorAll('#board .is-hint').length < 3) fail('guide should light 3+ tiles');
+  if (/\{/.test(d.getElementById('coachText').textContent)) fail('guide text has a raw placeholder');
   // find a stroke of 3
   const b = run.board, nb = i => { const o = [], r = Math.floor(i / 6), c = i % 6; if (r) o.push(i - 6); if (r < 5) o.push(i + 6); if (c) o.push(i - 1); if (c < 5) o.push(i + 1); return o; };
   let stroke = null;
@@ -84,6 +91,8 @@ for (const lang of ['ko', 'en']) {
   key(w, board, 'Enter'); // fire on the last tile
   await settle(w, 50);
   if (w.__md.run.turns !== 1) fail('keyboard stroke did not play a turn');
+  if (d.getElementById('coachStep').textContent !== '2/3') fail('guide should move to 2/3 after a stroke');
+  if (!d.getElementById('intent').classList.contains('is-coach')) fail('step 2 should point at the enemy intent');
   if (lang === 'en' && /[가-힣]/.test(d.getElementById('enemyName').textContent)) fail('enemy name not English');
 
   // win the stage with a skill → shop
@@ -91,6 +100,7 @@ for (const lang of ['ko', 'en']) {
   key(w, d, '1');
   await settle(w, 50);
   if (d.getElementById('clearSheet').hidden) fail('clear sheet did not open');
+  if (!d.getElementById('coach').hidden || w.__md.save.tut !== true) fail('clearing stage 1 should end the guide');
   if (d.querySelectorAll('#offers .offer').length !== 3) fail('expected 3 offers');
   d.getElementById('restBtn').click();
   if (w.__md.run.stage !== 2) fail('rest did not go to stage 2');
@@ -224,6 +234,59 @@ for (const lang of ['ko', 'en']) {
   await settle(w, 20);
   if (!w.__md.run || w.__md.run.v !== 3 || w.__md.run.lastStage !== 20 || w.__md.run.diff !== 'normal') fail('v1 run not upgraded');
   if (w.__md.save.best.score !== 500) fail('v1 best lost');
+  errors.forEach(e => fail('script error: ' + e));
+}
+
+{
+  console.log('v1.4.0 guide skip and swipe');
+  const C = require(path.join(ROOT, 'core.js'));
+  // a player with a record (from before v1.4.0) never sees the guide
+  {
+    const { d, w, errors } = await open('index.html', 'ko', { v: 3, run: null, best: { stage: 3, score: 300, won: false }, sound: true });
+    if (!d.getElementById('firstLine').hidden) fail('first-run line shown to a returning player');
+    d.getElementById('playBtn').click();
+    await settle(w, 20);
+    if (!d.getElementById('coach').hidden) fail('guide shown to a returning player');
+    errors.forEach(e => fail('script error: ' + e));
+  }
+  const { d, w, errors } = await open('index.html', 'en');
+  d.getElementById('playBtn').click();
+  await settle(w, 20);
+  d.getElementById('coachSkip').click();
+  if (!d.getElementById('coach').hidden) fail('skip did not hide the guide');
+  if (d.querySelectorAll('#board .is-hint').length) fail('hint tiles left after skip');
+  if (JSON.parse(w.localStorage.getItem('monomint.dungeon.v1')).tut !== true) fail('skip not saved');
+  // fake layout: tile i at column*50, row*50, 46px wide
+  const proto = w.Element.prototype, real = proto.getBoundingClientRect;
+  proto.getBoundingClientRect = function () {
+    if (this.classList && this.classList.contains('cell')) {
+      const i = +this.getAttribute('data-i'), x = (i % 6) * 50, y = Math.floor(i / 6) * 50;
+      return { left: x, top: y, width: 46, height: 46, right: x + 46, bottom: y + 46, x, y };
+    }
+    if (this.id === 'board') return { left: 0, top: 0, width: 296, height: 296, right: 296, bottom: 296, x: 0, y: 0 };
+    return real.call(this);
+  };
+  const board = d.getElementById('board');
+  const ptr = (type, i, dx = 0, dy = 0) => board.dispatchEvent(new w.MouseEvent(type, {
+    bubbles: true, cancelable: true, clientX: (i % 6) * 50 + 23 + dx, clientY: Math.floor(i / 6) * 50 + 23 + dy }));
+  const r = w.__md.run;
+  // one fast swipe from tile 0 to tile 2 (no event over tile 1) still links 3
+  r.board.splice(0, 4, 's', 's', 's', 'b'); r.board[6] = 'h'; r.board[7] = 'h'; r.board[8] = 'm';
+  ptr('pointerdown', 0); ptr('pointermove', 2);
+  if (d.querySelectorAll('#board .in-path').length !== 3) fail('fast swipe should fill in the middle tile: ' + d.querySelectorAll('#board .in-path').length);
+  ptr('pointerup', 2);
+  await settle(w, 30);
+  if (r.turns !== 1) fail('fast swipe did not play a turn');
+  // a diagonal cut across a corner takes the matching tile in between
+  r.board.splice(0, 3, 'c', 'c', 'h'); r.board[6] = 'm'; r.board[7] = 'c'; r.board[8] = 'b';
+  ptr('pointerdown', 0); ptr('pointermove', 7);
+  const lit = [...d.querySelectorAll('#board .in-path')].map(e => +e.getAttribute('data-i')).sort((a, b) => a - b);
+  if (lit.join() !== '0,1,7') fail('diagonal cut should go through tile 1: ' + lit.join());
+  ptr('pointerup', 7);
+  await settle(w, 30);
+  if (r.turns !== 2) fail('diagonal swipe did not play a turn');
+  proto.getBoundingClientRect = real;
+  if (C.hintPath(r) === null && C.hasMove(r.board, r.locks)) fail('hintPath found nothing on a playable board');
   errors.forEach(e => fail('script error: ' + e));
 }
 

@@ -1,4 +1,4 @@
-/* 민트 던전 — UI, input, sound, save. v1.3.0
+/* 민트 던전 — UI, input, sound, save. v1.4.0
    Rules live in core.js (window.MDCore); this file only shows them.
    Storage: localStorage only (monomint.dungeon.v1). No server, no login. */
 (function () {
@@ -28,7 +28,7 @@
 
   var DAILY_TRIES = 3;
   var save = { v: 3, run: null, drun: null, best: null, sound: true, bank: 0, meta: {}, codex: {},
-               daily: { day: '', tries: 0, best: 0, won: false }, diff: 'normal' };
+               daily: { day: '', tries: 0, best: 0, won: false }, diff: 'normal', tut: false };
   function okRun(r) {
     r = C.upgradeRun(r);
     return r && Array.isArray(r.board) && r.board.length === C.N && r.enemy &&
@@ -44,6 +44,9 @@
       save.best = d.best && typeof d.best.score === 'number' ? d.best : null;
       save.diff = C.DIFFS.indexOf(d.diff) >= 0 ? d.diff : 'normal';
       save.sound = d.sound !== false;
+      /* v1.4.0: first-run guide done. Players from before v1.4.0 who already
+         have a record skip it. */
+      save.tut = d.tut === true || (d.tut === undefined && !!save.best);
       save.run = okRun(d.run);
       if (save.run && save.run.mode === 'daily') save.run = null;
       save.drun = okRun(d.drun);
@@ -66,6 +69,13 @@
   /* ---------- sound (Web Audio synth, no files) ---------- */
 
   var actx = null;
+  /* v1.4.0: short vibrations on phones that support them (Android Chrome;
+     iOS Safari ignores it). The sound button turns sound and vibration off
+     together. */
+  function buzz(p) {
+    if (!save.sound) return;
+    try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* not allowed here */ }
+  }
   function audio() {
     if (!save.sound) return null;
     if (!actx) {
@@ -90,16 +100,16 @@
     o.start(t0); o.stop(t0 + dur + 0.02);
   }
   var sfx = {
-    link: function (n) { tone(392 * Math.pow(2, Math.min(n, 12) / 12), 0.07, 'triangle', 0.05); },
-    fire: function () { tone(660, 0.12, 'square', 0.04, 990); },
+    link: function (n) { buzz(6); tone(392 * Math.pow(2, Math.min(n, 12) / 12), 0.07, 'triangle', 0.05); },
+    fire: function () { buzz(14); tone(660, 0.12, 'square', 0.04, 990); },
     hit: function () { tone(180, 0.14, 'sawtooth', 0.05, 90); },
-    hurt: function () { tone(140, 0.2, 'square', 0.05, 70); },
+    hurt: function () { buzz([22, 40, 22]); tone(140, 0.2, 'square', 0.05, 70); },
     block: function () { tone(520, 0.08, 'triangle', 0.05); },
     skill: function () { tone(440, 0.1, 'sine', 0.06, 880); tone(880, 0.12, 'sine', 0.04, 1320, 0.08); },
-    clear: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.14, 'triangle', 0.06, 0, i * 0.09); }); },
+    clear: function () { buzz([10, 50, 10, 50, 24]); [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.14, 'triangle', 0.06, 0, i * 0.09); }); },
     lose: function () { [392, 330, 262].forEach(function (f, i) { tone(f, 0.22, 'sine', 0.06, 0, i * 0.15); }); },
     buy: function () { tone(988, 0.08, 'triangle', 0.05); tone(1319, 0.1, 'triangle', 0.04, 0, 0.07); },
-    bad: function () { tone(200, 0.09, 'square', 0.03); }
+    bad: function () { buzz(28); tone(200, 0.09, 'square', 0.03); }
   };
 
   /* ---------- enemy art (original inline SVG) ---------- */
@@ -158,6 +168,11 @@
   var cursor = 14;        // keyboard cursor
   var lastLog = '';       // the turn summary shown under the board
   var armed = { giveUp: 0, newRun: 0 };
+  var geo = null;         // tile centres measured once per stroke (v1.4.0)
+  var lastPt = null;      // last pointer position, to fill in fast swipes
+  var headShown = -1;     // the tile that last got the link bounce
+  var coach = 0;          // first-run guide step: 0 off, 1-3 on
+  var hint = null;        // tiles the guide suggests
 
   var el = {};
   function grab() {
@@ -168,7 +183,8 @@
      'board', 'trail', 'trailLine', 'floats', 'preview', 'meBar', 'meFill', 'meHp', 'blockVal', 'blockChip',
      'mpVal', 'goldVal', 'statusChip', 'hintStrike', 'hintBarrier', 'giveUpBtn', 'clearSheet', 'clearTitle',
      'clearGold', 'offers', 'restBtn', 'resultSheet', 'resultTitle', 'resultScore', 'newBest', 'resultDetail',
-     'resultBest', 'againBtn', 'copyBtn', 'homeBtn', 'toast', 'soundBtn'].forEach(function (id) { el[id] = $(id); });
+     'resultBest', 'againBtn', 'copyBtn', 'homeBtn', 'toast', 'soundBtn',
+     'coach', 'coachStep', 'coachText', 'coachSkip', 'hintLine', 'firstLine'].forEach(function (id) { el[id] = $(id); });
     el.enemy = document.querySelector('.enemy');
     el.me = document.querySelector('.me');
     el.skills = Array.prototype.slice.call(document.querySelectorAll('.skill'));
@@ -198,6 +214,7 @@
       : b.diff && b.diff !== 'normal' ? t('start.bestDiff', { diff: t('diff.' + b.diff), stage: b.stage, score: b.score })
       : t('start.best', { stage: b.stage, score: b.score });
     renderDiff();
+    el.firstLine.hidden = save.tut || !!save.run;
     if (save.run) {
       el.playBtn.textContent = t('start.resume', { stage: save.run.stage });
       el.newRunBtn.hidden = false;
@@ -249,6 +266,8 @@
     if (run.phase === 'relic') openRelic();
     else if (run.phase === 'shop') openClear(run._lastGain || 0);
     else { el.clearSheet.hidden = true; el.relicSheet.hidden = true; el.board.focus({ preventScroll: true }); }
+    if (!save.tut && run.mode !== 'daily' && run.stage === 1 && run.turns === 0 && run.phase === 'battle') coachShow(1);
+    else coachHide();
   }
 
   function startRun(fresh) {
@@ -294,9 +313,11 @@
     for (var i = 0; i < C.N; i++) {
       var s = run.board[i], locked = run.locks[i] > 0;
       var cls = 'cell t-' + s + (locked ? ' is-locked' : '');
-      if (dropFrom && dropFrom[i] !== s) cls += ' is-drop';
+      var drop = dropFrom && dropFrom[i] !== s;
+      if (drop) cls += ' is-drop';
       var label = t('a11y.cell', { sym: symName(s), r: Math.floor(i / C.W) + 1, c: (i % C.W) + 1 }) + (locked ? ' · ' + t('a11y.locked') : '');
-      html += '<div class="' + cls + '" id="cell' + i + '" data-i="' + i + '" role="img" aria-label="' + label + '">' +
+      html += '<div class="' + cls + '" id="cell' + i + '" data-i="' + i + '" role="img" aria-label="' + label + '"' +
+        (drop ? ' style="animation-delay:' + ((C.H - 1 - Math.floor(i / C.W)) * 18) + 'ms"' : '') + '>' +
         '<svg aria-hidden="true"><use href="#sym-' + s + '"/></svg>' +
         (locked ? '<svg class="lock" aria-hidden="true"><use href="#ico-lock"/></svg>' : '') + '</div>';
     }
@@ -397,12 +418,21 @@
   function paintPath() {
     var valid = path.length ? !!C.preview(run, path) : false;
     var cells = el.board.children;
+    var head = path.length ? path[path.length - 1] : -1;
+    var showHint = !!hint && !path.length && !busy;
     for (var i = 0; i < cells.length; i++) {
       var inP = path.indexOf(i) >= 0;
       cells[i].classList.toggle('in-path', inP);
       cells[i].classList.toggle('is-dead', inP && !valid);
       cells[i].classList.toggle('is-cursor', i === cursor && el.board === document.activeElement && kbActive);
+      cells[i].classList.toggle('is-hint', showHint && hint.indexOf(i) >= 0);
+      if (i !== head) cells[i].classList.remove('is-head');
     }
+    /* the newest tile in the stroke bounces once (restart the animation) */
+    if (head >= 0 && head !== headShown && cells[head]) {
+      cells[head].classList.remove('is-head'); void cells[head].offsetWidth; cells[head].classList.add('is-head');
+    }
+    headShown = head;
     el.board.setAttribute('aria-activedescendant', 'cell' + cursor);
     var wrap = el.board.getBoundingClientRect();
     var pts = path.map(function (i) {
@@ -411,6 +441,11 @@
     });
     el.trailLine.setAttribute('points', pts.length > 1 ? pts.join(' ') : '');
     el.trail.classList.toggle('is-dead', !valid);
+    var hp = showHint ? hint.map(function (i) {
+      var r = cells[i].getBoundingClientRect();
+      return ((r.left + r.width / 2 - wrap.left) / (wrap.width || 1) * 600).toFixed(1) + ',' + ((r.top + r.height / 2 - wrap.top) / (wrap.height || 1) * 600).toFixed(1);
+    }) : [];
+    el.hintLine.setAttribute('points', hp.length > 1 ? hp.join(' ') : '');
   }
 
   function clearPath() { path = []; tapMode = false; dragging = false; if (el.board && run) { paintPath(); renderPreview(); } }
@@ -435,6 +470,7 @@
     var res = C.playerMove(run, stroke);
     if (!res.ok) {
       sfx.bad();
+      nope();
       if (res.reason === 'locked') toast(t('toast.locked'));
       else toast(t('preview.short'));
       clearPath();
@@ -451,8 +487,16 @@
     el.board.classList.add('is-busy');
     sfx.fire();
     var cells = el.board.children;
-    stroke.forEach(function (i) { cells[i].classList.remove('in-path', 'is-dead'); cells[i].classList.add('is-pop'); });
+    /* tiles burst in stroke order, 22 ms apart (capped), so a long stroke reads
+       as one sweep */
+    var stagger = Math.min(stroke.length, 8) * 22;
+    stroke.forEach(function (i, k) {
+      cells[i].classList.remove('in-path', 'is-dead', 'is-head', 'is-hint');
+      cells[i].style.animationDelay = Math.min(k, 8) * 22 + 'ms';
+      cells[i].classList.add('is-pop');
+    });
     el.trailLine.setAttribute('points', '');
+    el.hintLine.setAttribute('points', '');
     var n = 0;
     if (log.dmg) { float('-' + log.dmg, 'dmg', n++); el.enemy.classList.remove('is-hit'); void el.enemy.offsetWidth; el.enemy.classList.add('is-hit'); setTimeout(sfx.hit, 60); }
     if (log.block) float('+' + log.block, 'block', n++);
@@ -460,7 +504,7 @@
     if (log.mp) float('MP +' + log.mp, 'mp', n++);
     if (log.coins) float('+' + log.coins + 'G', 'coin', n++);
 
-    wait(230).then(function () {
+    wait(230 + stagger).then(function () {
       renderBoard(before);
       renderBattleNumbers();
       if (log.chains) toast(t('preview.chain', { n: log.chains + 1 }));
@@ -511,8 +555,10 @@
     if (busy) el.board.innerHTML = keep;
   }
 
-  function afterTurn(log) {
+  function afterTurn(log, bySkill) {
     if (log.killed) noteKill(log.killed);
+    if (coach && (log.cleared || run.phase === 'over')) coachDone(false);
+    else if (coach && !bySkill) coachShow(coach + 1);
     if (run.phase === 'over') { finish(); return; }
     if (log.cleared) {
       sfx.clear();
@@ -546,7 +592,7 @@
     if (log.reflect) float('-' + log.reflect, 'hurt', 1);
     noteToast(log);
     persist();
-    afterTurn(log);
+    afterTurn(log, true);
   }
 
   /* ---------- relic sheet (after stages 3, 6, 9, 13, 17) ---------- */
@@ -658,6 +704,7 @@
 
   function finish() {
     var r = run.result;
+    coachHide();
     if (r.won) sfx.clear(); else sfx.lose();
     track('run_end', { stage: r.stage, score: r.score, won: r.won, cleared: r.cleared, turns: run.turns, mode: run.mode, diff: run.diff });
     var daily = run.mode === 'daily', isBest;
@@ -715,19 +762,26 @@
 
   /* ---------- input: pointer ---------- */
 
-  function cellAt(x, y, strict) {
-    var cells = el.board.children, best = -1, bestD = Infinity;
+  /* Tile centres are measured once when a stroke starts (36 layout reads per
+     pointermove were a cost on small phones) and dropped when it ends. */
+  function measure() {
+    var cells = el.board.children, out = [];
     for (var i = 0; i < cells.length; i++) {
       var r = cells[i].getBoundingClientRect();
-      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      var d = Math.max(Math.abs(x - cx), Math.abs(y - cy));
+      out.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width });
+    }
+    return out;
+  }
+  function cellAt(x, y, strict) {
+    var g = geo || measure(), best = -1, bestD = Infinity;
+    for (var i = 0; i < g.length; i++) {
+      var d = Math.max(Math.abs(x - g[i].x), Math.abs(y - g[i].y));
       if (d < bestD) { bestD = d; best = i; }
     }
     if (best < 0) return -1;
-    var w = cells[best].getBoundingClientRect().width;
     /* while dragging, only the inner part of a tile counts, so a swipe that
        grazes a corner does not jump diagonally */
-    return bestD <= w * (strict ? 0.42 : 0.62) ? best : -1;
+    return bestD <= g[best].w * (strict ? 0.42 : 0.62) ? best : -1;
   }
 
   function extend(i) {
@@ -742,9 +796,48 @@
     return true;
   }
 
+  /* A diagonal step usually means the finger cut a corner. When one of the two
+     tiles in between matches the tile the stroke is on, take it on the way. */
+  function reach(i) {
+    if (extend(i)) return true;
+    var last = path[path.length - 1];
+    if (last === undefined || path.indexOf(i) >= 0 || run.locks[i] > 0) return false;
+    var lr = Math.floor(last / C.W), lc = last % C.W, ir = Math.floor(i / C.W), ic = i % C.W;
+    if (Math.abs(lr - ir) !== 1 || Math.abs(lc - ic) !== 1) return false;
+    var sym = run.board[last];   // the symbol of the run being drawn now
+    if (run.board[i] !== sym) return false;
+    var via = [lr * C.W + ic, ir * C.W + lc];
+    for (var k = 0; k < 2; k++) {
+      var b = via[k];
+      if (run.board[b] !== sym || run.locks[b] > 0 || path.indexOf(b) >= 0) continue;
+      if (extend(b)) { extend(i); return true; }
+    }
+    return false;
+  }
+  /* Fast swipes skip tiles between two pointer events; walk the segment in
+     quarter-tile steps so every tile the finger crossed is counted. */
+  function trace(x, y) {
+    var g = geo || measure(), step = (g[0] ? g[0].w : 40) * 0.25;
+    var px = lastPt ? lastPt.x : x, py = lastPt ? lastPt.y : y;
+    var dx = x - px, dy = y - py, n = Math.max(1, Math.min(48, Math.ceil(Math.sqrt(dx * dx + dy * dy) / (step || 10))));
+    var changed = false;
+    for (var k = 1; k <= n; k++) {
+      var i = cellAt(px + dx * k / n, py + dy * k / n, true);
+      if (i >= 0 && reach(i)) changed = true;
+    }
+    lastPt = { x: x, y: y };
+    return changed;
+  }
+  function nope() {
+    if (reduceMotion) return;
+    el.board.classList.remove('is-nope'); void el.board.offsetWidth; el.board.classList.add('is-nope');
+  }
+
   function onDown(ev) {
     if (busy || !run || run.phase !== 'battle') return;
     kbActive = false;
+    geo = measure();
+    lastPt = { x: ev.clientX, y: ev.clientY };
     var i = cellAt(ev.clientX, ev.clientY, false);
     if (i < 0) return;
     ev.preventDefault();
@@ -763,16 +856,19 @@
   }
   function onMove(ev) {
     if (!dragging) return;
-    var i = cellAt(ev.clientX, ev.clientY, true);
-    if (i < 0) return;
-    if (extend(i)) { paintPath(); renderPreview(); }
+    var list = ev.getCoalescedEvents ? ev.getCoalescedEvents() : null;
+    if (!list || !list.length) list = [ev];
+    var changed = false;
+    for (var k = 0; k < list.length; k++) if (trace(list[k].clientX, list[k].clientY)) changed = true;
+    if (changed) { paintPath(); renderPreview(); }
   }
   function onUp() {
+    geo = null; lastPt = null;
     if (!dragging) return;
     dragging = false;
     if (path.length >= 2) {
       if (C.preview(run, path)) commit();
-      else { sfx.bad(); toast(t('preview.short')); clearPath(); }
+      else { sfx.bad(); nope(); toast(t('preview.short')); clearPath(); }
     } else {
       tapMode = true;   // a single tap: keep building by taps
       paintPath(); renderPreview();
@@ -835,7 +931,10 @@
     el.board.addEventListener('pointerdown', onDown);
     el.board.addEventListener('pointermove', onMove);
     el.board.addEventListener('pointerup', onUp);
-    el.board.addEventListener('pointercancel', function () { dragging = false; clearPath(); });
+    el.board.addEventListener('pointercancel', function () { dragging = false; geo = null; lastPt = null; clearPath(); });
+    el.board.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+    el.board.addEventListener('animationend', function (ev) { if (ev.animationName === 'nope') el.board.classList.remove('is-nope'); });
+    el.coachSkip.addEventListener('click', function () { coachDone(true); el.board.focus({ preventScroll: true }); });
     el.board.addEventListener('keydown', onBoardKey);
     el.board.addEventListener('focus', function () { paintPath(); });
     el.board.addEventListener('blur', function () { paintPath(); });
@@ -878,12 +977,13 @@
     el.homeBtn.addEventListener('click', function () { el.resultSheet.hidden = true; run = null; showStart(); });
     el.copyBtn.addEventListener('click', copyResult);
     el.soundBtn.addEventListener('click', function () { save.sound = !save.sound; persist(); paintSound(); if (save.sound) sfx.link(3); });
-    window.addEventListener('resize', function () { if (run && !el.battleScreen.hidden) paintPath(); });
+    window.addEventListener('resize', function () { geo = null; if (run && !el.battleScreen.hidden) paintPath(); });
 
     if (I && I.onChange) I.onChange(function () {
       paintSound();
       if (!el.battleScreen.hidden && run) {
         renderBattle();
+        if (coach) coachShow(coach);
         if (!el.clearSheet.hidden) openClear(run._lastGain || 0);
         if (!el.relicSheet.hidden) openRelic();
         if (!el.resultSheet.hidden) finishText();
@@ -901,6 +1001,42 @@
     persist();
     showStart();
     track('app_start', { lang: I ? I.lang : 'ko', resume: !!save.run });
+  }
+
+  /* ---------- first-run guide (v1.4.0) ----------
+     Three short steps on the first normal run's first stage: (1) draw the
+     suggested stroke, (2) read the enemy's next hit and guard, (3) mana and
+     skills. It never blocks input; Skip ends it. Done is kept in the save. */
+  function coachShow(step) {
+    if (step > 3) { coachDone(false); return; }
+    var first = coach !== step;
+    coach = step;
+    var sym = step === 2 ? 'b' : null;
+    hint = step === 3 ? null : C.hintPath(run, sym);
+    var hs = hint ? run.board[hint[0]] : 's';
+    el.coachStep.textContent = step + '/3';
+    el.coachText.textContent = t('coach.s' + step, { sym: symName(hs), n: hint ? hint.length : 3 });
+    el.coach.hidden = false;
+    el.intent.classList.toggle('is-coach', step === 2);
+    el.skills.forEach(function (b) { b.classList.toggle('is-coach', step === 3); });
+    paintPath();
+    if (first) track('tutorial_step', { step: step });
+  }
+  function coachHide() {
+    coach = 0; hint = null;
+    if (!el.coach) return;
+    el.coach.hidden = true;
+    el.intent.classList.remove('is-coach');
+    el.skills.forEach(function (b) { b.classList.remove('is-coach'); });
+    if (run && el.board.children.length) paintPath();
+  }
+  function coachDone(skipped) {
+    var step = coach;
+    coachHide();
+    if (save.tut) return;
+    save.tut = true;
+    persist();
+    track(skipped ? 'tutorial_skip' : 'tutorial_done', { step: step });
   }
 
   /* v1.3.0: offline copy for installed / bookmarked play. Only on https (or

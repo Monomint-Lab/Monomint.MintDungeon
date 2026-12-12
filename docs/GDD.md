@@ -154,12 +154,13 @@ HP 100 · ATK 4 · DEF 3 · HEAL 3 · MP 0/10 · 골드 0
 | `i18n.js` | KO/EN 사전 |
 | `index.html` / `style.css` | 게임 화면 |
 | `guide.html` | 한국어 가이드(H2 9개, 표 6개, FAQ 11 + FAQPage JSON-LD) |
-| `tests/core.test.js`, `tests/phase2.test.js`, `tests/phase2b.test.js`, `tests/phase4.test.js` | `node --test tests/*.test.js` |
+| `tests/core.test.js`, `tests/phase2.test.js`, `tests/phase2b.test.js`, `tests/phase4.test.js`, `tests/polish.test.js` | `node --test tests/*.test.js` |
 | `tools/sim.js` | 밸런스 시뮬레이션 |
 | `sw.js` | 오프라인 캐시 (v1.3.0) |
 | `tools/build-itch.mjs` | itch.io 업로드용 ZIP 만들기 (v1.3.0) |
 | `tools/smoke-dom.mjs` | jsdom 스모크(브라우저 없이 흐름·스크립트 오류) |
 | `tools/qa.mjs` | Playwright 실브라우저 QA(390/320/1280 × KO/EN) |
+| `tools/shots.mjs` | itch.io 스크린샷 8장 자동 촬영 (v1.4.0, 로컬 Playwright) |
 
 ## 13. Phase 2 (v1.1.0) — 재방문 장치
 
@@ -327,3 +328,27 @@ v1 저장(Phase 1)은 `core.upgradeRun`으로 필드를 채워 그대로 이어�
 
 ### 15-4. 광고 자리
 - 그대로 꺼 둠(`ADS_ENABLED = false`). 켜려면 애드센스 승인 뒤 광고 단위 ID가 필요해서 지금 코드로 할 수 있는 일이 없음. 자리는 시작·결과 화면 아래 2곳, 전투 중 없음.
+
+## 16. 손맛·첫 판 안내·itch.io 자료 (v1.4.0)
+
+### 16-1. 모바일 터치 손맛 (320·390px)
+| 무엇 | 어떻게 |
+| --- | --- |
+| 빠른 스와이프 | `pointermove`의 합쳐진 이벤트(`getCoalescedEvents`)까지 읽고, 직전 점과 사이를 타일 1/4 간격으로 보간해 건너뛴 칸을 채움 |
+| 대각선 보정 | 대각선 두 칸 사이에 같은 심볼 칸이 있으면 그 칸을 거쳐 이어 줌(한 붓 규칙은 그대로 상하좌우) |
+| 실패 피드백 | 3칸 미만·잘못된 스트로크면 보드가 짧게 흔들림(`.is-nope`) |
+| 연결감 | 새로 이은 칸 튕김(`.is-head`), 선 그림자, 터진 칸 순차 팝(칸당 22ms, 최대 8칸), 새 칸 낙하 지연(줄마다 18ms) |
+| 진동 | 잇기 6ms, 발동 14ms, 피격·클리어·실패 패턴. 소리 버튼이 소리·진동을 같이 끔 |
+| 작은 화면 | 보드 크기 `min(100%, 420px, max(240px, 100dvh − 318px))`, 높이 700px 이하에서 적 그림·스킬 줄 축소 |
+| 기타 | 보드 길게 누르기 메뉴·콜아웃 막음, `touch-action: manipulation`, 동작 줄이기 설정이면 애니메이션·지연 0 |
+
+### 16-2. 첫 판 안내 (3단계, 약 30초)
+- 대상: 기록이 없는 첫 판, 스테이지 1. 오늘의 던전에서는 안 뜸. 기존 플레이어(최고 기록 있음)는 `tut: true`로 간주.
+- 1/3 반짝이는 칸 경로를 따라 한 붓 잇기(`MDCore.hintPath`가 3–4칸 최적 경로 계산) → 2/3 적의 다음 공격 숫자와 방패 → 3/3 마나와 스킬(스킬은 한 붓을 쓰지 않음).
+- 스테이지를 깨거나 판이 끝나면 완료, 건너뛰기는 언제든. GA4 `tutorial_step`·`tutorial_done`·`tutorial_skip`.
+- 시작 화면에 첫 판 안내 한 줄(`start.first`).
+
+### 16-3. itch.io 자료
+- [`docs/itch.md`](itch.md) 전면 개정: 영어 본문·짧은 소개 3개·태그 10개·스크린샷 순서·커버·테마 색·Devlog 초안·공개 전 점검표.
+- `tools/shots.mjs`: 390×844 6장 + 1280×720 1장 + 커버 후보(630×500 비율). 외부 요청은 막고 찍음. 이 작업 환경에는 Chromium이 없어 실행은 로컬에서.
+- AI 사용 표기·커버 선택·업로드·공개는 대표 몫.

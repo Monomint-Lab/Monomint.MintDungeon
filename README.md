@@ -10,6 +10,7 @@
 - 오늘의 던전(날짜 시드 5스테이지, 하루 3번) · 금고와 영구 강화 6종 · 유물 12종 · 몬스터 도감 (v1.1.0)
 - 스테이지 20(보스 5·10·15·20, 적 14종) · 난이도 3단 순한 민트/기본/진한 민트 (v1.2.0)
 - 오프라인 캐시(https에서 설치·북마크 플레이) · itch.io 업로드용 ZIP 빌드 (v1.3.0)
+- 빠른 스와이프·대각선 보정·진동 손맛, 첫 판 3단계 안내(건너뛰기 가능), itch.io 스크린샷 스크립트 (v1.4.0)
 
 설계: [`docs/GDD.md`](docs/GDD.md) · 변경 기록: [`CHANGELOG.md`](CHANGELOG.md)
 
@@ -34,6 +35,7 @@ npm ci                               # jsdom 26 설치 (package.json에 고정)
 node tools/smoke-dom.mjs             # 브라우저 없이 화면 흐름 스모크
 node tools/qa.mjs                    # Playwright 실브라우저 QA (390/320/1280 × KO/EN)
 node tools/build-itch.mjs            # itch.io 업로드용 ZIP → dist/ (업로드는 직접)
+node tools/shots.mjs                 # itch.io 스크린샷 8장 → dist/shots/ (로컬 Playwright·Chromium 필요)
 ```
 
 ## 파일
@@ -47,7 +49,8 @@ node tools/build-itch.mjs            # itch.io 업로드용 ZIP → dist/ (업�
 | `guide.html` | 가이드·공략·FAQ |
 | `sw.js` | 오프라인 캐시 (https 최상위 창에서만 등록) |
 | `manifest.webmanifest` | 홈 화면 추가용 앱 정보 |
-| `docs/itch.md` | itch.io 페이지 초안 |
+| `docs/itch.md` | itch.io 페이지 자료(영어 본문·태그·스크린샷 순서·점검표) |
+| `tools/shots.mjs` | itch.io 스크린샷 자동 촬영 (로컬 Playwright) |
 | `assets/` | MonoMint 공용 brand.css·i18n.js·아이콘 (Web-Arcade에서 복사) |
 
 ## 원칙

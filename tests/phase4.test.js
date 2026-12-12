@@ -19,8 +19,8 @@ test('easy lowers enemy ATK by 15%, other difficulties keep it', () => {
   }
 });
 
-test('version is 1.3.0 everywhere the cache key matters', () => {
-  assert.equal(C.VERSION, '1.3.0');
+test('one version everywhere the cache key matters', () => {
+  assert.equal(C.VERSION, JSON.parse(read('package.json')).version);
   for (const f of ['index.html', 'guide.html', 'sw.js']) {
     const keys = read(f).match(/\?v=[0-9.]+/g) || [];
     assert.ok(keys.length > 0, f);
