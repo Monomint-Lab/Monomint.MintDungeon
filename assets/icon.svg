@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="MonoMint — 민트 프레임 M 심볼">
+  <title>MonoMint</title>
+  <desc>MonoMint — 딥 차콜 카드 위 민트 프레임과 흰색 M 모노그램, 우상단 민트 스파크</desc>
+  <rect width="512" height="512" rx="112" fill="#060809"/>
+  <rect x="39" y="39" width="433" height="433" rx="88"
+        fill="#0d1216" stroke="#1c252b" stroke-width="4"/>
+  <rect x="95" y="95" width="322" height="322" rx="46"
+        fill="none" stroke="#38f2c7" stroke-width="34"/>
+  <path d="M162 331 V184 L256 283 L350 184 V331" fill="none" stroke="#f1f5f9" stroke-width="37"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="354" cy="148" r="14" fill="#38f2c7"/>
+</svg>
