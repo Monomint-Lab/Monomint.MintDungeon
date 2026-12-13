@@ -1,0 +1,58 @@
+name: itch.io build
+
+# Builds the itch.io HTML5 ZIP (tools/build-itch.mjs) and keeps it as a
+# downloadable artifact, so the owner can get the upload file from the
+# Actions page without Node on their computer. Uploading to itch.io stays
+# the owner's step; this workflow never publishes anything.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/build-itch.mjs'
+      - '.github/workflows/itch-build.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'guide.html'
+      - 'style.css'
+      - 'i18n.js'
+      - 'core.js'
+      - 'sfx.js'
+      - 'game.js'
+      - 'assets/**'
+      - 'CHANGELOG.md'
+      - 'tools/build-itch.mjs'
+      - '.github/workflows/itch-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: itch-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Test and build the ZIP
+        run: npm run release
+      - name: Read the version
+        id: ver
+        run: echo "version=$(node -p "require('./core.js').VERSION")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mint-dungeon-itch-v${{ steps.ver.outputs.version }}
+          path: |
+            dist/mint-dungeon-itch-v${{ steps.ver.outputs.version }}.zip
+            dist/release-notes-v${{ steps.ver.outputs.version }}.md
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
