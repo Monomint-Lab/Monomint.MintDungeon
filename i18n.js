@@ -153,6 +153,13 @@ window.MM_I18N = {
     'tut.done': '튜토리얼 끝!',
     'tut.doneLine': '{n}초 만에 한 붓·방어·스킬을 다 해 봤어요. 이제 진짜 모험이에요.',
     'tut.home': '처음으로',
+    // v1.8.0
+    'a11y.bgmOn': '배경음악 켜기',
+    'a11y.bgmOff': '배경음악 끄기',
+    'preview.cancel': '여기서 손을 떼면 취소',
+    'toast.cancelled': '연결을 취소했어요',
+    'hand.right': '오른손 배치',
+    'hand.left': '왼손 배치',
     // v1.7.0
     'seed.open': '시드 코드',
     'seed.title': '시드 코드',
@@ -518,6 +525,13 @@ window.MM_I18N = {
     'tut.done': 'Tutorial done!',
     'tut.doneLine': 'In {n} seconds you linked, blocked and cast a skill. Time for a real run.',
     'tut.home': 'Home',
+    // v1.8.0
+    'a11y.bgmOn': 'Turn music on',
+    'a11y.bgmOff': 'Turn music off',
+    'preview.cancel': 'Let go here to cancel',
+    'toast.cancelled': 'Stroke cancelled',
+    'hand.right': 'Right-hand layout',
+    'hand.left': 'Left-hand layout',
     // v1.7.0
     'seed.open': 'Seed code',
     'seed.title': 'Seed code',

@@ -1,4 +1,4 @@
-/* 민트 던전 — UI, input, sound, save. v1.7.1
+/* 민트 던전 — UI, input, sound, save. v1.8.0
    Rules live in core.js (window.MDCore); this file only shows them.
    Storage: localStorage only (monomint.dungeon.v1). No server, no login. */
 (function () {
@@ -29,7 +29,7 @@
   var DAILY_TRIES = 3;
   var save = { v: 3, run: null, drun: null, best: null, sound: true, bank: 0, meta: {}, codex: {},
                daily: { day: '', tries: 0, best: 0, won: false }, diff: 'normal', tut: false,
-               stats: {}, ach: {}, tree: {}, streak: { n: 0, last: '' }, relics: {} };
+               stats: {}, ach: {}, tree: {}, streak: { n: 0, last: '' }, relics: {}, bgm: true, hand: 'right' };
   /* v1.6.0: skill tree levels (save.tree = {strike: 0-3, ...}) and the daily
      streak (save.streak = {n: days in a row, last: 'YYYY-MM-DD' of the last
      daily clear}). Same save key and version. */
@@ -54,6 +54,8 @@
       save.best = d.best && typeof d.best.score === 'number' ? d.best : null;
       save.diff = C.DIFFS.indexOf(d.diff) >= 0 ? d.diff : 'normal';
       save.sound = d.sound !== false;
+      save.bgm = d.bgm !== false;                       // v1.8.0
+      save.hand = d.hand === 'left' ? 'left' : 'right'; // v1.8.0: one-hand layout
       /* v1.4.0: first-run guide done. Players from before v1.4.0 who already
          have a record skip it. */
       save.tut = d.tut === true || (d.tut === undefined && !!save.best);
@@ -282,7 +284,7 @@
      'coach', 'coachStep', 'coachText', 'coachSkip', 'hintLine', 'firstLine',
      'achBtn', 'achSheet', 'achList', 'achCount', 'achClose',
      'dailyRule', 'hintCleanse', 'metaHint',
-     'codexBar', 'tutBtn', 'tutSheet', 'tutTitle', 'tutLine', 'tutPlay', 'tutHome',
+     'codexBar', 'tutBtn', 'bgmBtn', 'handBtn', 'tutSheet', 'tutTitle', 'tutLine', 'tutPlay', 'tutHome',
      'seedBtn', 'seedSheet', 'seedInput', 'seedInfo', 'seedGo', 'seedCur', 'seedClose', 'shareCard', 'shareBtn', 'cardBtn'].forEach(function (id) { el[id] = $(id); });
     el.metaTabs = Array.prototype.slice.call(document.querySelectorAll('[data-tab]'));
     el.codexTabs = Array.prototype.slice.call(document.querySelectorAll('[data-ctab]'));
@@ -309,6 +311,7 @@
     el.resultSheet.hidden = true;
     el.relicSheet.hidden = true;
     renderStart();
+    music();
   }
   function renderStart() {
     var b = save.best;
@@ -439,6 +442,7 @@
   }
 
   function renderBattle() {
+    music();
     var e = run.enemy, it = C.intent(run);
     el.enemy.classList.toggle('is-boss', !!e.boss);
     el.enemy.classList.toggle('is-elite', !!e.elite);
@@ -575,10 +579,10 @@
 
   function clearPath() { path = []; tapMode = false; dragging = false; if (el.board && run) { paintPath(); renderPreview(); } }
 
-  function float(text, kind, offset) {
+  function float(text, kind, offset, tier) {
     if (reduceMotion) return;
     var d = document.createElement('div');
-    d.className = 'float float--' + kind;
+    d.className = 'float float--' + kind + (tier >= 3 ? ' is-crush' : tier === 2 ? ' is-heavy' : '');
     d.style.top = (34 + (offset || 0) * 11) + '%';
     d.textContent = text;
     el.floats.appendChild(d);
@@ -623,14 +627,16 @@
     el.trailLine.setAttribute('points', '');
     el.hintLine.setAttribute('points', '');
     var n = 0;
-    if (log.dmg) { float('-' + log.dmg, 'dmg', n++); el.enemy.classList.remove('is-hit'); void el.enemy.offsetWidth; el.enemy.classList.add('is-hit'); snd('hit', log.dmg, 60); }
+    var tier = C.hitTier(log.dmg, run.enemy ? run.enemy.maxHp : 0, !!log.killed);
+    if (log.dmg) { float('-' + log.dmg, 'dmg', n++, tier); hitFx(tier); snd('hit', tier >= 3 ? 99 : log.dmg, 60); }
     if (log.block) float('+' + log.block, 'block', n++);
     if (log.heal) { float('+' + log.heal, 'heal', n++); snd('heal', 0, 90); }
     if (log.mp) { float('MP +' + log.mp, 'mp', n++); snd('mana', 0, 120); }
     if (log.coins) { float('+' + log.coins + 'G', 'coin', n++); snd('coin', 0, 140); }
     if (log.chains) snd('chain', log.chains, 230 + stagger);
 
-    wait(230 + stagger).then(function () {
+    /* v1.8.0: a short hit-stop after a heavy blow, so it lands before the board moves */
+    wait(230 + stagger + (reduceMotion ? 0 : tier >= 3 ? 110 : tier === 2 ? 60 : 0)).then(function () {
       renderBoard(before);
       renderBattleNumbers();
       if (log.chains) toast(t('preview.chain', { n: log.chains + 1 }));
@@ -640,7 +646,7 @@
         var ev = log.enemy;
         if (ev.interrupted) snd('breakBolt');
         else if (ev.kind === 'bolt') snd('bolt');
-        if (ev.taken + ev.dot > 0) { float('-' + (ev.taken + ev.dot), 'hurt', 0); sfx.hurt(); el.me.classList.remove('is-hurt'); void el.me.offsetWidth; el.me.classList.add('is-hurt'); }
+        if (ev.taken + ev.dot > 0) { float('-' + (ev.taken + ev.dot), 'hurt', 0); sfx.hurt(); hurtFx(ev.taken + ev.dot); }
         else sfx.block();
         /* stats: a smash or bolt fully blocked; a broken bolt */
         if ((ev.kind === 'smash' || ev.kind === 'bolt') && ev.taken === 0 && ev.blocked > 0) bump('perfect');
@@ -658,6 +664,26 @@
       persist();
       afterTurn(log);
     });
+  }
+
+  /* ---------- v1.8.0: hit feel ----------
+     Light, heavy and crushing hits: bigger numbers, a harder knock-back, a
+     screen shake on a crushing blow and a matching vibration. Reduced motion
+     keeps the numbers out and the screen still; vibration follows the sound button. */
+  function restart(node, cls) { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
+  function hitFx(tier) {
+    if (!tier) return;
+    el.enemy.classList.remove('is-hit', 'is-hit2', 'is-hit3');
+    void el.enemy.offsetWidth;
+    el.enemy.classList.add(tier >= 3 ? 'is-hit3' : tier === 2 ? 'is-hit2' : 'is-hit');
+    buzz(tier >= 3 ? [22, 30, 45] : tier === 2 ? 22 : 10);
+    if (tier >= 3 && !reduceMotion) restart(el.battleScreen, 'is-quake');
+  }
+  function hurtFx(n) {
+    restart(el.me, 'is-hurt');
+    var big = run && n >= run.maxHp * 0.2;
+    buzz(big ? [35, 25, 35] : 18);
+    if (big && !reduceMotion) restart(el.battleScreen, 'is-jolt');
   }
 
   /* v1.5.0: a boss's second phase (or the red warden rising) */
@@ -751,7 +777,7 @@
     bump('skills');
     track('skill_cast', { skill: id, stage: run.stage });
     var log = res.log;
-    if (log.dmg) { float('-' + log.dmg, 'dmg', 0); el.enemy.classList.remove('is-hit'); void el.enemy.offsetWidth; el.enemy.classList.add('is-hit'); }
+    if (log.dmg) { var st = C.hitTier(log.dmg, run.enemy ? run.enemy.maxHp : 0, !!log.killed); float('-' + log.dmg, 'dmg', 0, st); hitFx(st); }
     if (log.block) float('+' + log.block, 'block', 0);
     if (log.heal) float('+' + log.heal, 'heal', 0);
     buzz([12, 30, 18]);
@@ -974,6 +1000,7 @@
   function finish() {
     var r = run.result;
     coachHide();
+    music();
     if (r.won) sfx.win(); else sfx.lose();
     track('run_end', { stage: r.stage, score: r.score, won: r.won, cleared: r.cleared, turns: run.turns, mode: run.mode, diff: run.diff });
     var daily = run.mode === 'daily', practice = !!run.practice, isBest = false;
@@ -1280,18 +1307,37 @@
     try { el.board.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
     paintPath(); renderPreview();
   }
+  /* v1.8.0: one-hand cancel. Drag the finger off the board (more than half a
+     tile past its edge) and let go there to drop the stroke, no button needed. */
+  var offBoard = false;
+  function isOff(x, y) {
+    var r = el.board.getBoundingClientRect(), m = r.width / 12;
+    return x < r.left - m || x > r.right + m || y < r.top - m || y > r.bottom + m;
+  }
   function onMove(ev) {
     if (!dragging) return;
+    var off = isOff(ev.clientX, ev.clientY);
+    if (off !== offBoard) {
+      offBoard = off;
+      el.board.classList.toggle('is-cancel', off);
+      if (off) { buzz(8); el.preview.textContent = t('preview.cancel'); }
+      else renderPreview();
+    }
+    if (off) return;
     var list = ev.getCoalescedEvents ? ev.getCoalescedEvents() : null;
     if (!list || !list.length) list = [ev];
     var changed = false;
     for (var k = 0; k < list.length; k++) if (trace(list[k].clientX, list[k].clientY)) changed = true;
     if (changed) { paintPath(); renderPreview(); }
   }
-  function onUp() {
+  function onUp(ev) {
     geo = null; lastPt = null;
     if (!dragging) return;
     dragging = false;
+    var cancel = offBoard || (ev && typeof ev.clientX === 'number' && ev.pointerType && isOff(ev.clientX, ev.clientY));
+    offBoard = false;
+    el.board.classList.remove('is-cancel');
+    if (cancel && path.length) { sfx.unlink(); toast(t('toast.cancelled')); track('stroke_cancel', { len: path.length }); clearPath(); return; }
     if (path.length >= 2) {
       if (C.preview(run, path)) commit();
       else { sfx.bad(); nope(); toast(t('preview.short')); clearPath(); }
@@ -1334,7 +1380,29 @@
 
   /* ---------- sound button ---------- */
 
+  /* ---------- v1.8.0: music and the one-hand layout ---------- */
+  function musicWanted() {
+    if (!save.sound || !save.bgm || document.hidden || !run || el.battleScreen.hidden || run.result || (el.tutSheet && !el.tutSheet.hidden)) return '';
+    return run.enemy && run.enemy.boss ? 'boss' : 'dungeon';
+  }
+  function music() {
+    var want = musicWanted();
+    if (!want && !chip) return;
+    var a = want ? audio() : actx;
+    if (!a || !window.MDSfx) return;
+    try { if (!chip) chip = window.MDSfx.create(a); if (chip.music && chip.song !== want) chip.music(want); } catch (e) { /* silence */ }
+  }
+  function paintHand() {
+    document.body.classList.toggle('hand-left', save.hand === 'left');
+    el.handBtn.setAttribute('aria-pressed', save.hand === 'left' ? 'true' : 'false');
+    el.handBtn.textContent = t(save.hand === 'left' ? 'hand.left' : 'hand.right');
+  }
   function paintSound() {
+    var on = save.sound && save.bgm;
+    el.bgmBtn.classList.toggle('is-muted', !on);
+    el.bgmBtn.disabled = !save.sound;
+    el.bgmBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    el.bgmBtn.setAttribute('aria-label', t(on ? 'a11y.bgmOff' : 'a11y.bgmOn'));
     el.soundBtn.classList.toggle('is-muted', !save.sound);
     el.soundBtn.setAttribute('aria-pressed', save.sound ? 'true' : 'false');
     var key = save.sound ? 'a11y.soundOff' : 'a11y.soundOn';
@@ -1350,6 +1418,9 @@
     seedStats();
     checkAch(true);
     paintSound();
+    paintHand();
+    var pill = document.querySelector('.hud-pill');
+    if (pill) pill.textContent = 'v' + C.VERSION;
 
     el.playBtn.addEventListener('click', function () { audio(); startRun(false); });
     el.newRunBtn.addEventListener('click', function () {
@@ -1360,7 +1431,7 @@
     el.board.addEventListener('pointerdown', onDown);
     el.board.addEventListener('pointermove', onMove);
     el.board.addEventListener('pointerup', onUp);
-    el.board.addEventListener('pointercancel', function () { dragging = false; geo = null; lastPt = null; clearPath(); });
+    el.board.addEventListener('pointercancel', function () { dragging = false; geo = null; lastPt = null; offBoard = false; el.board.classList.remove('is-cancel'); clearPath(); });
     el.board.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
     el.board.addEventListener('animationend', function (ev) { if (ev.animationName === 'nope') el.board.classList.remove('is-nope'); });
     el.coachSkip.addEventListener('click', function () {
@@ -1477,11 +1548,21 @@
     el.seedInput.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); seedGo(); } });
     el.seedGo.addEventListener('click', seedGo);
     el.seedClose.addEventListener('click', closeSheets);
-    el.soundBtn.addEventListener('click', function () { save.sound = !save.sound; persist(); paintSound(); if (save.sound) snd('tap'); });
+    el.soundBtn.addEventListener('click', function () { save.sound = !save.sound; persist(); paintSound(); if (save.sound) snd('tap'); music(); });
+    el.bgmBtn.addEventListener('click', function () {
+      save.bgm = !save.bgm; persist(); paintSound(); music();
+      track('bgm_toggle', { on: save.bgm });
+    });
+    el.handBtn.addEventListener('click', function () {
+      save.hand = save.hand === 'left' ? 'right' : 'left'; persist(); paintHand();
+      track('hand_pick', { hand: save.hand });
+    });
+    document.addEventListener('visibilitychange', music);
     window.addEventListener('resize', function () { geo = null; if (run && !el.battleScreen.hidden) paintPath(); });
 
     if (I && I.onChange) I.onChange(function () {
       paintSound();
+      paintHand();
       if (!el.battleScreen.hidden && run) {
         renderBattle();
         if (coach) coachShow(coach);
@@ -1592,6 +1673,7 @@
     track('tutorial_done', { step: 3, replay: replay, secs: secs });
     sfx.win();
     run = null;
+    music();
     el.battleScreen.hidden = true;
     el.startScreen.hidden = false;
     renderStart();
@@ -1638,6 +1720,7 @@
 
   /* test hook for tools/qa.mjs and tools/smoke-dom.mjs */
   window.__md = { get run() { return run; }, get save() { return save; }, checkAch: checkAch,
+    get song() { return chip && chip.song || ''; },
     commit: function (p) { path = p.slice(); commit(); } };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

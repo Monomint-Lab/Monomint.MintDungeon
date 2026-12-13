@@ -1,4 +1,4 @@
-/* Mint Dungeon — chiptune sound effects (v1.7.1)
+/* Mint Dungeon — chiptune sound effects (v1.8.0)
    ---------------------------------------------------------------------------
    Every sound is made on the spot with Web Audio: pulse waves (12.5%, 25%,
    50% duty, the classic 8-bit timbres), a triangle bass and a noise channel.
@@ -17,6 +17,8 @@
 
   var MAX_VOICES = 24;      // more than this at once and new notes are dropped
   var MASTER = 0.7;
+  var BGM_LEVEL = 0.32;     // music sits under the effects
+  var BGM_VOICES = 8;
   var PENTA = [0, 2, 4, 7, 9];
 
   function hz(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
@@ -40,6 +42,12 @@
     this.out = ctx.createGain();
     this.out.gain.value = MASTER;
     if (comp) { this.out.connect(comp); comp.connect(ctx.destination); } else this.out.connect(ctx.destination);
+    /* v1.8.0: music has its own quieter bus and its own voice budget, so it
+       never takes a voice from a sound effect */
+    this.music = ctx.createGain();
+    this.music.gain.value = BGM_LEVEL;
+    this.music.connect(this.out);
+    this.musicActive = 0;
   }
 
   Synth.prototype.wave = function (osc, kind) {
@@ -68,7 +76,8 @@
      v: volume 0-0.3, at: delay, slide: semitones over the note, short: metallic
      noise, lp/hp: filter cut-off in Hz}. */
   Synth.prototype.note = function (o) {
-    if (this.active >= MAX_VOICES) return false;
+    var bgm = !!o.bgm;
+    if (bgm ? this.musicActive >= BGM_VOICES : this.active >= MAX_VOICES) return false;
     var ctx = this.ctx, t0 = ctx.currentTime + (o.at || 0), d = clamp(o.d || 0.1, 0.01, 2);
     var vol = clamp(o.v == null ? 0.08 : o.v, 0.001, 0.3);
     var freq = o.f || hz(o.n == null ? 69 : o.n);
@@ -96,10 +105,10 @@
     g.gain.linearRampToValueAtTime(vol, t0 + 0.004);
     g.gain.setValueAtTime(vol, t0 + d * 0.35);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
-    node.connect(g); g.connect(this.out);
+    node.connect(g); g.connect(bgm ? this.music : this.out);
     var self = this;
-    this.active++;
-    src.onended = function () { self.active = Math.max(0, self.active - 1); };
+    if (bgm) { this.musicActive++; src.onended = function () { self.musicActive = Math.max(0, self.musicActive - 1); }; }
+    else { this.active++; src.onended = function () { self.active = Math.max(0, self.active - 1); }; }
     src.start(t0); src.stop(t0 + d + 0.03);
     return true;
   };
@@ -218,8 +227,72 @@
   };
   var NAMES = Object.keys(SOUNDS);
 
+  /* ---------- v1.8.0: background music ----------
+     Two short loops written for this game, 32 eighth-note steps each (4 bars).
+     lead/bass: MIDI or null (rest); drum: 'k' kick, 'h' hat, 's' snare, '.' rest. */
+  var SONGS = {
+    dungeon: {
+      bpm: 104,
+      lead: [69, null, 72, 76, 74, null, 72, null, 71, null, 72, 74, 76, null, null, null,
+             69, null, 72, 76, 79, null, 77, 76, 74, null, 72, 71, 69, null, null, null],
+      bass: [45, null, 45, null, 52, null, 45, null, 43, null, 43, null, 50, null, 43, null,
+             41, null, 41, null, 48, null, 41, null, 40, null, 40, null, 47, null, 40, null],
+      drum: 'k.h.s.h.k.h.s.hhk.h.s.h.k.h.s.h.'
+    },
+    boss: {
+      bpm: 138,
+      lead: [64, 64, null, 67, null, 64, 63, null, 64, 64, null, 70, null, 69, 67, null,
+             64, 64, null, 67, null, 64, 63, null, 62, null, 63, null, 64, null, null, null],
+      bass: [40, 40, 52, 40, 40, 52, 40, 52, 40, 40, 52, 40, 43, 43, 45, 46,
+             40, 40, 52, 40, 40, 52, 40, 52, 38, 38, 50, 38, 39, 39, 51, 39],
+      drum: 'k.hsk.hsk.hsk.hhk.hsk.hsk.hsksss'
+    }
+  };
+  var STEPS = 32, AHEAD = 0.3, TICK_MS = 90;
+
+  function Music(synth) { this.s = synth; this.name = ''; this.timer = 0; this.step = 0; this.next = 0; }
+  Music.prototype.start = function (name) {
+    if (!SONGS[name]) return false;
+    if (this.name === name && this.timer) return true;
+    this.stop(true);
+    var ctx = this.s.ctx, g = this.s.music.gain;
+    this.name = name; this.step = 0; this.next = ctx.currentTime + 0.05;
+    try { g.setValueAtTime(0.0001, ctx.currentTime); g.linearRampToValueAtTime(BGM_LEVEL, ctx.currentTime + 0.6); } catch (e) { /* old engines */ }
+    var self = this;
+    this.tick();
+    if (typeof setInterval === 'function') this.timer = setInterval(function () { self.tick(); }, TICK_MS);
+    else this.timer = 1;
+    return true;
+  };
+  /* schedule every step that starts in the next AHEAD seconds */
+  Music.prototype.tick = function () {
+    var song = SONGS[this.name]; if (!song) return 0;
+    var ctx = this.s.ctx, dt = 60 / song.bpm / 2, n = 0;
+    if (this.next < ctx.currentTime - 0.5) this.next = ctx.currentTime + 0.02;   // tab came back: don't play a backlog
+    while (this.next < ctx.currentTime + AHEAD && n < 16) {
+      var i = this.step % STEPS, at = this.next - ctx.currentTime;
+      if (song.lead[i] != null) this.s.note({ bgm: 1, w: 'p25', n: song.lead[i], d: dt * 0.9, v: 0.05, at: at });
+      if (song.bass[i] != null) this.s.note({ bgm: 1, w: 'tri', n: song.bass[i], d: dt * 0.95, v: 0.1, at: at });
+      var dr = song.drum[i];
+      if (dr === 'k') this.s.note({ bgm: 1, w: 'tri', n: 36, d: 0.09, v: 0.14, slide: -12, at: at });
+      else if (dr === 's') this.s.note({ bgm: 1, w: 'noise', f: 1800, d: 0.08, v: 0.05, lp: 3500, at: at });
+      else if (dr === 'h') this.s.note({ bgm: 1, w: 'noise', f: 6000, d: 0.025, v: 0.025, short: true, hp: 6000, at: at });
+      this.step++; this.next += dt; n++;
+    }
+    return n;
+  };
+  Music.prototype.stop = function (now) {
+    if (this.timer && typeof clearInterval === 'function') clearInterval(this.timer);
+    this.timer = 0;
+    if (this.name && !now) {
+      var ctx = this.s.ctx, g = this.s.music.gain;
+      try { g.setValueAtTime(BGM_LEVEL, ctx.currentTime); g.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.3); } catch (e) { /* ignore */ }
+    }
+    this.name = '';
+  };
+
   function create(ctx) {
-    var synth = new Synth(ctx);
+    var synth = new Synth(ctx), music = new Music(synth);
     return {
       synth: synth,
       play: function (name, arg) {
@@ -227,9 +300,15 @@
         if (!f) return false;
         try { f(synth, arg); } catch (e) { return false; }   // a sound must never break the game
         return true;
-      }
+      },
+      /* v1.8.0: music('dungeon' | 'boss') starts or switches the loop, music('') stops it */
+      music: function (name) {
+        try { if (!name) { music.stop(false); return true; } return music.start(name); } catch (e) { return false; }
+      },
+      get song() { return music.name; },
+      _musicTick: function () { return music.tick(); }
     };
   }
 
-  return { VERSION: '1.7.1', NAMES: NAMES, MAX_VOICES: MAX_VOICES, create: create, hz: hz, pulseCoeffs: pulseCoeffs };
+  return { VERSION: '1.8.0', NAMES: NAMES, SONGS: SONGS, MAX_VOICES: MAX_VOICES, BGM_VOICES: BGM_VOICES, create: create, hz: hz, pulseCoeffs: pulseCoeffs };
 });

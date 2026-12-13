@@ -2,7 +2,10 @@
 /* Mint Dungeon — browser QA. Usage: node tools/qa.mjs
    Needs Playwright (global install is fine: NODE_PATH or the path below).
    Checks 390/320/1280 widths × KO/EN: console errors, horizontal scroll,
-   tap targets ≥ 44px, one real drag stroke, a skill, the shop, guide.html. */
+   tap targets ≥ 44px, one real drag stroke, a skill, the shop, guide.html.
+   v1.8.0: at 320 and 390 also the result card, seed sheet, codex tabs,
+   vault tabs, tutorial, music and hand buttons, and a drag-off cancel.
+   CI runs it in the "qa" job (Playwright + Chromium). */
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,6 +39,7 @@ async function smallTargets(page) {
       const r = e.getBoundingClientRect();
       if (!r.width || !r.height) return;
       if (e.closest('[hidden]')) return;
+      if (e.tagName === 'A' && e.closest('p, li, td, dd, figcaption')) return;   // links inside running text (WCAG 2.5.8 inline exception)
       if (r.width < 44 || r.height < 44) out.push((e.id || e.className || e.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' "' + (e.textContent || '').trim().slice(0, 20) + '"');
     });
     return out;
@@ -122,6 +126,64 @@ for (const lang of ['ko', 'en']) {
     else for (const s of await smallTargets(page)) fail('result target ' + s);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('monomint.dungeon.v1')));
     if (!saved || !saved.best || saved.run !== null) fail('save after run end is wrong');
+
+    if (w <= 390) {
+      // v1.7.0 result card fits the phone
+      const card = await page.locator('#shareCard svg').boundingBox();
+      if (!card) fail('result card missing');
+      else if (card.width > w) fail('result card wider than the screen: ' + Math.round(card.width));
+      if ((await hscroll(page)) > 0) fail('result: horizontal scroll');
+      await page.click('#homeBtn'); await page.waitForTimeout(120);
+      // every start-screen sheet at this width
+      const sheets = [
+        ['#seedBtn', '#seedSheet', null],
+        ['#codexBtn', '#codexSheet', '[data-ctab="relic"]'],
+        ['#metaBtn', '#metaSheet', '[data-tab="tree"]'],
+        ['#achBtn', '#achSheet', null]
+      ];
+      for (const [btn, sheet, tab] of sheets) {
+        if (!(await page.isVisible(btn))) { fail(btn + ' not visible'); continue; }
+        await page.click(btn); await page.waitForTimeout(150);
+        if (!(await page.isVisible(sheet))) { fail(sheet + ' did not open'); continue; }
+        if ((await hscroll(page)) > 0) fail(sheet + ': horizontal scroll');
+        for (const s of await smallTargets(page)) fail(sheet + ' target ' + s);
+        if (tab && await page.locator(sheet + ' ' + tab).count()) {
+          await page.click(sheet + ' ' + tab); await page.waitForTimeout(100);
+          if ((await hscroll(page)) > 0) fail(sheet + ' second tab: horizontal scroll');
+          for (const s of await smallTargets(page)) fail(sheet + ' second tab target ' + s);
+        }
+        await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+        if (await page.isVisible(sheet)) fail(sheet + ' did not close on Escape');
+      }
+      // v1.8.0 left-hand layout keeps everything on screen
+      await page.click('#handBtn'); await page.waitForTimeout(60);
+      if (!(await page.evaluate(() => document.body.classList.contains('hand-left')))) fail('hand button did not switch to left');
+      // v1.7.1 tutorial
+      await page.click('#tutBtn'); await page.waitForTimeout(150);
+      if (!(await page.isVisible('#coach'))) fail('tutorial coach did not show');
+      if ((await hscroll(page)) > 0) fail('tutorial: horizontal scroll');
+      for (const s of await smallTargets(page)) fail('tutorial target ' + s);
+      // v1.8.0 drag off the board cancels the stroke
+      const st2 = await findStroke(page);
+      if (st2) {
+        const a = await page.locator('#cell' + st2[0]).boundingBox(), b2 = await page.locator('#cell' + st2[1]).boundingBox();
+        const bd = await page.locator('#board').boundingBox();
+        const t0 = await page.evaluate(() => window.__md.run.turns);
+        await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
+        await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2, { steps: 4 });
+        await page.mouse.move(bd.x + bd.width / 2, bd.y + bd.height + 80, { steps: 6 });
+        if (!(await page.evaluate(() => document.getElementById('board').classList.contains('is-cancel')))) fail('drag off the board should show cancel');
+        await page.mouse.up(); await page.waitForTimeout(300);
+        const t1 = await page.evaluate(() => window.__md.run.turns);
+        if (t1 !== t0) fail('drag off the board should not play a turn');
+      }
+      // v1.8.0 music button sits in the HUD and is big enough (checked by smallTargets above)
+      const song = await page.evaluate(() => window.__md.song);
+      if (song !== 'dungeon') fail('tutorial battle should play the dungeon loop: ' + song);
+      await page.click('#coachSkip'); await page.waitForTimeout(100);
+      if (await page.evaluate(() => window.__md.song)) fail('music should stop at home');
+      await page.click('#handBtn');
+    }
 
     await page.goto(base + 'guide.html?lang=' + lang);
     await page.waitForTimeout(100);

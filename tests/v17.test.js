@@ -53,3 +53,16 @@ test('v1.7.1 tutorial board (seed 10): a sword stroke, then a shield stroke, wit
   const b = C.hintPath(r, 'b');
   assert.ok(b && b.length >= 3 && r.board[b[0]] === 'b');
 });
+
+/* v1.8.0: hit tiers for the screen */
+test('hit tiers: light, heavy, crushing, and a kill is always crushing', () => {
+  assert.equal(C.hitTier(0, 100, false), 0);
+  assert.equal(C.hitTier(5, 100, false), 1);
+  assert.equal(C.hitTier(15, 100, false), 2);
+  assert.equal(C.hitTier(25, 400, false), 2);
+  assert.equal(C.hitTier(35, 100, false), 3);
+  assert.equal(C.hitTier(60, 999, false), 3);
+  assert.equal(C.hitTier(1, 100, true), 3);
+  assert.equal(C.hitTier(10, 0, false), 1);
+  assert.equal(C.hitTier(NaN, 100, false), 0);
+});

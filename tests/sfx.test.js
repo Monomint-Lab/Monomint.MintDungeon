@@ -103,3 +103,51 @@ test('unknown names and a broken context never throw', () => {
   delete bare.createPeriodicWave; delete bare.createBiquadFilter; delete bare.createDynamicsCompressor;
   assert.equal(S.create(bare).play('hit', 80), true, 'falls back to plain square waves');
 });
+
+/* v1.8.0: background music */
+test('music loops are well formed and stay in range', () => {
+  for (const [name, song] of Object.entries(S.SONGS)) {
+    assert.equal(song.lead.length, 32, name);
+    assert.equal(song.bass.length, 32, name);
+    assert.equal(song.drum.length, 32, name);
+    assert.ok(song.bpm >= 80 && song.bpm <= 160, name);
+    for (const n of song.lead.concat(song.bass)) if (n != null) assert.ok(n >= 28 && n <= 96, name + ' ' + n);
+    assert.match(song.drum, /^[khs.]+$/);
+  }
+});
+
+test('music schedules notes ahead, keeps its voice cap and stops cleanly', () => {
+  const ctx = fakeCtx(), chip = S.create(ctx);
+  try {
+    assert.equal(chip.music('nope'), false);
+    assert.equal(chip.music('dungeon'), true);
+    assert.equal(chip.song, 'dungeon');
+    const first = ctx.started.length;
+    assert.ok(first > 0, 'the first tick plays notes');
+    assert.ok(chip.synth.musicActive <= S.BGM_VOICES);
+    ctx.currentTime += 2; chip._musicTick();
+    assert.ok(chip.synth.musicActive <= S.BGM_VOICES, 'voice cap holds');
+    ctx.endAll();
+    assert.equal(chip.synth.musicActive, 0);
+    assert.equal(chip.music('boss'), true);
+    assert.equal(chip.song, 'boss');
+    assert.ok(chip.play('hit', 30), 'effects still play over music');
+  } finally {
+    chip.music('');
+  }
+  assert.equal(chip.song, '');
+  assert.equal(chip._musicTick(), 0, 'no song, nothing scheduled');
+});
+
+test('a tab that comes back late does not play a backlog', () => {
+  const ctx = fakeCtx(), chip = S.create(ctx);
+  try {
+    chip.music('dungeon');
+    ctx.endAll();
+    const before = ctx.started.length;
+    ctx.currentTime += 60;
+    const n = chip._musicTick();
+    assert.ok(n > 0 && n <= 8, 'only the next moment is scheduled, got ' + n);
+    assert.ok(ctx.started.length - before < 30);
+  } finally { chip.music(''); }
+});

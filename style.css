@@ -464,3 +464,25 @@ button, .mm-btn, .offer, .skill, .diff-opt { touch-action: manipulation; }
 .codex-art--relic svg { width: 28px; height: 28px; color: var(--gold); }
 .tut-btn { width: 100%; max-width: 360px; min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .codex-bar i { transition: none; } }
+
+/* ---------- v1.8.0: hit feel, one-hand cancel, left-hand layout ---------- */
+.float.is-heavy { font-size: 1.35em; }
+.float.is-crush { font-size: 1.7em; color: #fff; text-shadow: 0 0 10px var(--mint), 0 2px 0 rgba(0, 0, 0, .5); }
+.enemy.is-hit2 .enemy-art { animation: knock .34s, hitflash .34s; }
+.enemy.is-hit3 .enemy-art { animation: knock2 .42s, hitflash .42s; }
+#battleScreen.is-quake { animation: quake .32s; }
+#battleScreen.is-jolt { animation: jolt .24s; }
+.board.is-cancel { opacity: .55; outline: 2px dashed var(--dim); outline-offset: 4px; }
+.board.is-cancel .in-path { filter: grayscale(1); }
+.hand-btn { width: 100%; min-height: 44px; }
+.hand-left .skills { direction: rtl; }
+.hand-left .skills > * { direction: ltr; }
+#bgmBtn:disabled { opacity: .4; }
+@keyframes knock { 0%, 100% { transform: none; } 20% { transform: translateX(-9px) scale(.96); } 60% { transform: translateX(6px); } }
+@keyframes knock2 { 0%, 100% { transform: none; } 15% { transform: translateX(-14px) scale(.9) rotate(-4deg); } 45% { transform: translateX(10px) rotate(2deg); } 75% { transform: translateX(-4px); } }
+@keyframes quake { 0%, 100% { transform: none; } 20% { transform: translate(-4px, 2px); } 40% { transform: translate(4px, -2px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, 0); } }
+@keyframes jolt { 0%, 100% { transform: none; } 30% { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .enemy.is-hit2 .enemy-art, .enemy.is-hit3 .enemy-art { animation: hitflash .3s; }
+  #battleScreen.is-quake, #battleScreen.is-jolt { animation: none; }
+}
