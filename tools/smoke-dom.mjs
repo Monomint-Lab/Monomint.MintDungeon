@@ -533,6 +533,54 @@ for (const lang of ['ko', 'en']) {
   errors.forEach(e => fail('script error: ' + e));
 }
 for (const lang of ['ko', 'en']) {
+  console.log('v1.7.1 codex tabs, relic codex, 30-second tutorial ' + lang);
+  const C = require(path.join(ROOT, 'core.js'));
+  const { d, w, errors } = await open('index.html', lang, { v: 3, run: null, best: { stage: 4, score: 900, won: false }, sound: false, bank: 50, tut: true,
+    codex: { slime: { seen: 1, kills: 3 }, keeper: { seen: 1, kills: 1 } }, relics: { purse: 2, bogus: 5, edge: -1 } });
+  const $ = id => d.getElementById(id);
+  const sv = w.__md.save;
+  if (sv.relics.purse !== 2 || 'bogus' in sv.relics || 'edge' in sv.relics) fail('relic codex should load clean: ' + JSON.stringify(sv.relics));
+  $('codexBtn').click(); await settle(w, 40);
+  if ($('codexSheet').hidden) fail('codex should open');
+  if ($('codexList').querySelectorAll('.codex-row').length !== C.ENEMIES.length - 1) fail('monster tab should list every monster');
+  if (!$('codexList').querySelector('.is-boss .codex-tag')) fail('seen boss should carry a boss tag');
+  const tabs = d.querySelectorAll('[data-ctab]');
+  if (tabs.length !== 2 || tabs[0].getAttribute('aria-selected') !== 'true') fail('codex should open on the monster tab');
+  key(w, tabs[0], 'ArrowRight'); await settle(w, 20);
+  if (tabs[1].getAttribute('aria-selected') !== 'true') fail('arrow key should switch to relics');
+  const rows = $('codexList').querySelectorAll('.codex-row');
+  if (rows.length !== C.RELICS.length) fail('relic tab should list 12 relics');
+  if ($('codexList').querySelectorAll('.codex-row:not(.is-unknown)').length !== 1) fail('one relic should be known');
+  if ($('codexBar').getAttribute('aria-valuenow') !== String(Math.round(100 / C.RELICS.length))) fail('relic bar should show 1/12');
+  if (/\{/.test($('codexSheet').textContent)) fail('codex has a raw placeholder');
+  key(w, d, 'Escape'); await settle(w, 20);
+  if (!$('codexSheet').hidden) fail('Escape should close the codex');
+  // tutorial
+  $('tutBtn').click(); await settle(w, 20);
+  const r = w.__md.run;
+  if (!r || !r.tutorial) fail('tutorial button should start the tutorial');
+  if ($('coach').hidden || $('coachStep').textContent !== '1/3') fail('tutorial should show step 1/3');
+  const p1 = C.hintPath(r, null);
+  w.__md.commit(p1); await settle(w, 40);
+  if ($('coachStep').textContent !== '2/3') fail('tutorial should move to 2/3');
+  const p2 = C.hintPath(w.__md.run, 'b');
+  if (!p2 || w.__md.run.board[p2[0]] !== 'b') fail('tutorial step 2 should have a shield stroke');
+  else { w.__md.commit(p2); await settle(w, 40); }
+  if ($('coachStep').textContent !== '3/3') fail('tutorial should move to 3/3');
+  key(w, d, '1'); await settle(w, 60);
+  if ($('tutSheet').hidden) fail('tutorial end sheet should open after the skill');
+  if (!/\d/.test($('tutLine').textContent) || /\{/.test($('tutLine').textContent)) fail('tutorial end line: ' + $('tutLine').textContent);
+  if (w.__md.run) fail('tutorial run should be dropped');
+  if (w.__md.save.run || w.__md.save.bank !== 50) fail('tutorial should save no run and bank nothing');
+  $('tutHome').click(); await settle(w, 20);
+  if (!$('tutSheet').hidden || $('startScreen').hidden) fail('home should close the sheet');
+  // skip mid-tutorial
+  $('tutBtn').click(); await settle(w, 20);
+  $('coachSkip').click(); await settle(w, 20);
+  if (w.__md.run || $('startScreen').hidden) fail('skipping the tutorial should go home');
+  errors.forEach(e => fail('script error: ' + e));
+}
+for (const lang of ['ko', 'en']) {
   console.log('guide.html ' + lang);
   const { d, errors } = await open('guide.html', lang);
   const banner = d.getElementById('enNotice');

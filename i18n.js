@@ -1,4 +1,4 @@
-/* Mint Dungeon — KO/EN dictionary (v1.7.0). Loaded BEFORE assets/i18n.js. */
+/* Mint Dungeon — KO/EN dictionary (v1.7.1). Loaded BEFORE assets/i18n.js. */
 window.MM_I18N = {
   ko: {
     'doc.title': '민트 던전 — 한 붓 퍼즐 던전 RPG · MonoMint',
@@ -140,6 +140,19 @@ window.MM_I18N = {
     'tree.cleanse.unlock': '봉인 해제',
     'tree.cleanse.unlock.d': '정화가 잠긴 칸을 모두 풂',
     'toast.unlocked': '잠긴 칸 {n}개를 풀었어요',
+    // v1.7.1
+    'codex.tabEnemy': '몬스터 {n}/{max}',
+    'codex.tabRelic': '유물 {n}/{max}',
+    'codex.relicCount': '고른 유물 {n}/{max}',
+    'codex.relicHint': '스테이지 {list} 클리어 뒤 고르면 기록돼요',
+    'codex.picked': '{n}번',
+    'codex.boss': '보스',
+    'codex.where': '스테이지 {n}부터',
+    'codex.whereAlt': '스테이지 {n} 보스 자리에 가끔',
+    'start.tut': '30초 튜토리얼',
+    'tut.done': '튜토리얼 끝!',
+    'tut.doneLine': '{n}초 만에 한 붓·방어·스킬을 다 해 봤어요. 이제 진짜 모험이에요.',
+    'tut.home': '처음으로',
     // v1.7.0
     'seed.open': '시드 코드',
     'seed.title': '시드 코드',
@@ -280,7 +293,7 @@ window.MM_I18N = {
 
     'codex.open': '도감 {n}/{max}',
     'codex.done': '도감 완성',
-    'codex.title': '몬스터 도감',
+    'codex.title': '도감',
     'codex.count': '처치한 종류 {n}/{max}',
     'codex.unknown': '???',
     'codex.hint': '스테이지 {n}에서 만나요',
@@ -492,6 +505,19 @@ window.MM_I18N = {
     'tree.cleanse.unlock': 'Unseal',
     'tree.cleanse.unlock.d': 'Cleanse frees every locked tile',
     'toast.unlocked': 'Freed {n} locked tiles',
+    // v1.7.1
+    'codex.tabEnemy': 'Monsters {n}/{max}',
+    'codex.tabRelic': 'Relics {n}/{max}',
+    'codex.relicCount': 'Relics picked {n}/{max}',
+    'codex.relicHint': 'Pick it after clearing stage {list} to record it',
+    'codex.picked': '×{n}',
+    'codex.boss': 'Boss',
+    'codex.where': 'From stage {n}',
+    'codex.whereAlt': 'Sometimes the stage {n} boss',
+    'start.tut': '30-second tutorial',
+    'tut.done': 'Tutorial done!',
+    'tut.doneLine': 'In {n} seconds you linked, blocked and cast a skill. Time for a real run.',
+    'tut.home': 'Home',
     // v1.7.0
     'seed.open': 'Seed code',
     'seed.title': 'Seed code',
@@ -632,7 +658,7 @@ window.MM_I18N = {
 
     'codex.open': 'Codex {n}/{max}',
     'codex.done': 'Codex complete',
-    'codex.title': 'Monster codex',
+    'codex.title': 'Codex',
     'codex.count': 'Kinds defeated {n}/{max}',
     'codex.unknown': '???',
     'codex.hint': 'Met on stage {n}',

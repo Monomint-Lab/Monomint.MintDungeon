@@ -42,3 +42,14 @@ test('a run made from a parsed code is the same dungeon', () => {
   assert.equal(a.enemy.id, b.enemy.id);
   assert.equal(C.runCode(a), C.seedCode(424242));
 });
+
+test('v1.7.1 tutorial board (seed 10): a sword stroke, then a shield stroke, without ending the fight', () => {
+  const r = C.newRun(10, {});
+  r.enemy.hp = r.enemy.maxHp = 200;
+  const a = C.hintPath(r, null);
+  assert.ok(a && a.length >= 3 && r.board[a[0]] === 's');
+  C.playerMove(r, a);
+  assert.equal(r.phase, 'battle');
+  const b = C.hintPath(r, 'b');
+  assert.ok(b && b.length >= 3 && r.board[b[0]] === 'b');
+});
