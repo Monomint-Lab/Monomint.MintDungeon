@@ -40,7 +40,8 @@ async function smallTargets(page) {
       if (!r.width || !r.height) return;
       if (e.closest('[hidden]')) return;
       if (e.tagName === 'A' && e.closest('p, li, td, dd, figcaption')) return;   // links inside running text (WCAG 2.5.8 inline exception)
-      if (r.width < 44 || r.height < 44) out.push((e.id || e.className || e.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' "' + (e.textContent || '').trim().slice(0, 20) + '"');
+      if (r.width < 43.5 || r.height < 43.5)   // sub-pixel layout can give 43.98 for a 44px box
+        out.push((e.id || e.className || e.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' "' + (e.textContent || '').trim().slice(0, 20) + '"');
     });
     return out;
   });
