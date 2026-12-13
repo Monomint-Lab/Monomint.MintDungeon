@@ -119,8 +119,18 @@ for (const lang of ['ko', 'en']) {
       const st = await page.evaluate(() => window.__md.run.stage);
       if (st !== 2) fail('rest did not move to stage 2: ' + st);
     }
-    // give up → result
-    await page.click('#giveUpBtn'); await page.click('#giveUpBtn');
+    // give up → result (a covered button is a layout bug: report what covers it)
+    const cover = await page.evaluate(() => {
+      const b = document.getElementById('giveUpBtn').getBoundingClientRect();
+      const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      if (!top || top.closest('#giveUpBtn')) return '';
+      const box = e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height); };
+      const t = top.closest('.cell') || top;
+      return (t.id || t.className) + ' [' + box(t) + '] ' + getComputedStyle(t).transform + ' ' + getComputedStyle(t).animationName +
+        ' over giveUp [' + box(document.getElementById('giveUpBtn')) + '] board [' + box(document.getElementById('board')) + '] scrollY ' + Math.round(scrollY);
+    });
+    if (cover) fail('give-up button is covered: ' + cover);
+    await page.dispatchEvent('#giveUpBtn', 'click'); await page.dispatchEvent('#giveUpBtn', 'click');
     await page.waitForTimeout(150);
     if (!(await page.isVisible('#resultSheet'))) fail('result did not open');
     else for (const s of await smallTargets(page)) fail('result target ' + s);
