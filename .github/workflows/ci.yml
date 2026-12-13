@@ -1,12 +1,24 @@
 name: CI
 
+# 비공개 저장소라 Actions 분이 한정됩니다(2026-12-13 🐹 햄찌 CI 캐시 카드).
+# 문서만 바뀐 PR·푸시는 CI를 돌리지 않고, 같은 PR의 이전 실행은 취소합니다.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
