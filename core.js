@@ -1,4 +1,4 @@
-/* Mint Dungeon — core rules (v1.5.0)
+/* Mint Dungeon — core rules (v1.6.0)
    ---------------------------------------------------------------------------
    Pure game logic: no DOM, no timers, no storage. The page (game.js) and the
    Node tests (tests/core.test.js) both run this same file, so what the tests
@@ -18,7 +18,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '1.5.0';
+  var VERSION = '1.6.0';
   var W = 6, H = 6, N = W * H;
   var SYMBOLS = ['s', 'b', 'h', 'm', 'c'];
   var LAST_STAGE = 20;       // Phase 2b: stages 11-20 (v1.0-1.1 ended at 10)
@@ -66,6 +66,25 @@
   var RELIC_STAGES = [3, 6, 9, 13, 17];
   function hasRelic(run, id) { return !!(run && run.relics && run.relics.indexOf(id) >= 0); }
   function dailySeed(day) { return fnv1a('daily:' + day); }
+
+  /* ---------- v1.6.0: skill tree (bought with banked gold, normal runs only) ----------
+     Each skill has 3 nodes bought in order. Tier 1 makes the skill stronger,
+     tier 2 makes it cost 1 MP less, tier 3 adds a new effect. The daily
+     dungeon ignores the tree, like permanent upgrades, so everyone starts even. */
+  var TREE = {
+    strike:  ['power', 'thrift', 'pierce'],   // ×6 → ×7 ATK · −1 MP · ignores golem stance and beetle shell
+    barrier: ['wall', 'thrift', 'mend'],      // +10 block · −1 MP · also heals 10% max HP
+    cleanse: ['bloom', 'thrift', 'unlock']    // heal 35% → 45% · −1 MP · also clears board locks
+  };
+  var TREE_COST = [60, 120, 200];
+  function treeCost(tier) { return tier >= 0 && tier < TREE_COST.length ? TREE_COST[tier] : Infinity; }
+  function treeLv(run, id) { return Math.max(0, Math.min(3, (run && run.tree && run.tree[id]) | 0)); }
+
+  /* ---------- v1.6.0: daily rule (one per date, from the seed) ----------
+     glass: enemy HP −20%, your max HP −30% · surge: start with full MP, skills +1 MP
+     bounty: +50% gold from clears · iron: enemy HP +25%, enemy ATK −20% */
+  var DAILY_RULES = ['glass', 'surge', 'bounty', 'iron'];
+  function dailyRule(day) { return DAILY_RULES[fnv1a('rule:' + day) % DAILY_RULES.length]; }
 
   /* ---------- seeded random ---------- */
 
@@ -422,14 +441,19 @@
   function skillCost(run, id) {
     var sk = SKILLS[id];
     if (!sk) return Infinity;
-    return Math.max(1, sk.mp - (hasRelic(run, 'focus') ? 1 : 0));   // relic: skills −1 MP
+    var mp = sk.mp - (hasRelic(run, 'focus') ? 1 : 0)                  // relic: skills −1 MP
+      - (treeLv(run, id) >= 2 ? 1 : 0)                                  // v1.6.0 tree tier 2
+      + (run && run.rule === 'surge' ? 1 : 0);                           // v1.6.0 daily rule
+    return Math.max(1, mp);
   }
 
   /* ---------- the run ---------- */
 
   /* opts.mode: 'normal' (stages 1-20, permanent upgrades apply) or 'daily'
      (stages 1-5, base stats, seed from the date). opts.meta: {atk: lv, ...}.
-     opts.diff: 'easy' | 'normal' | 'hard' (normal runs only). */
+     opts.diff: 'easy' | 'normal' | 'hard' (normal runs only).
+     v1.6.0: opts.tree: {strike: 0-3, ...} (normal runs only); a daily run
+     takes today's rule from opts.day. */
   function newRun(seed, opts) {
     opts = opts || {};
     seed = (seed >>> 0) || (Math.floor(Math.random() * 4294967296) >>> 0);
@@ -447,8 +471,19 @@
       poison: { turns: 0, dmg: 0 }, burn: { turns: 0, dmg: 0 },
       mpNext: 0, skillUsed: false, relics: [], relicOffers: null,
       bossKills: 0, cleared: 0, turns: 0, stageTurns: 0,
-      offers: null, result: null
+      offers: null, result: null,
+      tree: {}, rule: ''
     };
+    if (!daily && opts.tree) Object.keys(TREE).forEach(function (id) {
+      var lv = Math.max(0, Math.min(3, opts.tree[id] | 0));
+      if (lv) run.tree[id] = lv;
+    });
+    if (daily) {
+      run.rule = opts.rule === 'none' ? '' : DAILY_RULES.indexOf(opts.rule) >= 0 ? opts.rule : dailyRule(run.day);   // 'none': tests and sim
+      if (run.rule === 'glass') { run.maxHp = Math.round(run.maxHp * 0.7); run.hp = run.maxHp; }
+      if (run.rule === 'surge') run.mp = MP_MAX;
+      if (run.rule === 'bounty') run.goldPct += 50;
+    }
     if (opts.bosses === 'old' || opts.bosses === 'new') run.bosses = opts.bosses;
     startStage(run, 1);
     return run;
@@ -467,6 +502,10 @@
       if (run.mode !== 'daily') run.lastStage = LAST_STAGE;
       if (run.enemy) { run.enemy.elite = false; run.enemy.grown = false; }
     }
+    if (run.v === 3) {   // v1.6.0 fields, same save version
+      if (!run.tree || typeof run.tree !== 'object') run.tree = {};
+      if (typeof run.rule !== 'string') run.rule = '';
+    }
     return run.v === 3 ? run : null;
   }
 
@@ -474,6 +513,11 @@
     run.stage = stage;
     run.phase = 'battle';
     run.enemy = enemyFor(stage, diffOf(run), bossOf(run, stage));
+    if (run.rule === 'glass') { run.enemy.hp = run.enemy.maxHp = Math.max(1, Math.round(run.enemy.maxHp * 0.8)); }
+    if (run.rule === 'iron') {
+      run.enemy.hp = run.enemy.maxHp = Math.max(1, Math.round(run.enemy.maxHp * 1.25));
+      run.enemy.atk = Math.max(1, Math.round(run.enemy.atk * 0.8));
+    }
     run.block = 0;
     run.coins = 0;
     run.mp = Math.min(MP_MAX, run.mp + run.mpNext + (isBoss(stage) && hasRelic(run, 'herald') ? 5 : 0));
@@ -490,11 +534,11 @@
   }
 
   /* Player damage → enemy, after golem stance and beetle shell. */
-  function hitEnemy(run, dmg) {
+  function hitEnemy(run, dmg, pierce) {
     var e = run.enemy;
     if (dmg <= 0) return 0;
-    if (e.guard) dmg = Math.floor(dmg * 0.5);
-    if (e.trait === 'shell' && dmg >= 10) dmg -= 3;
+    if (e.guard && !pierce) dmg = Math.floor(dmg * 0.5);
+    if (e.trait === 'shell' && dmg >= 10 && !pierce) dmg -= 3;
     e.hp = Math.max(0, e.hp - dmg);
     e.dealt = (e.dealt || 0) + dmg;
     if (e.trait === 'regen' && !e.grown && e.hp > 0 && e.hp <= e.maxHp * 0.5) e.grown = true;   // hydra grows once
@@ -741,13 +785,18 @@
     run.skillUsed = true;
     var log = emptyLog();
     log.skill = id;
-    if (id === 'strike') log.dmg = hitEnemy(run, Math.floor(run.atk * 6));
-    else if (id === 'barrier') { log.block = 25 + run.def * 2; run.block += log.block; }
-    else if (id === 'cleanse') {
-      var before = run.hp;
-      run.hp = Math.min(run.maxHp, run.hp + Math.floor(run.maxHp * 0.35));
+    var tl = treeLv(run, id), before = run.hp;
+    if (id === 'strike') log.dmg = hitEnemy(run, Math.floor(run.atk * (tl >= 1 ? 7 : 6)), tl >= 3);
+    else if (id === 'barrier') {
+      log.block = 25 + run.def * 2 + (tl >= 1 ? 10 : 0); run.block += log.block;
+      if (tl >= 3) { run.hp = Math.min(run.maxHp, run.hp + Math.floor(run.maxHp * 0.1)); log.heal = run.hp - before; }
+    } else if (id === 'cleanse') {
+      run.hp = Math.min(run.maxHp, run.hp + Math.floor(run.maxHp * (tl >= 1 ? 0.45 : 0.35)));
       log.heal = run.hp - before;
       run.poison = { turns: 0, dmg: 0 }; run.burn = { turns: 0, dmg: 0 };
+      if (tl >= 3) {
+        for (var li = 0; li < N; li++) if (run.locks[li] > 0) { run.locks[li] = 0; log.unlocked = (log.unlocked || 0) + 1; }
+      }
     }
     var rng = new Rng(run.rng);
     crownCheck(run, rng, log);
@@ -860,6 +909,8 @@
     ACHIEVEMENTS: ACHIEVEMENTS, achievementsFor: achievementsFor, achievementProgress: achievementProgress,
     DIFFS: DIFFS, DIFF: DIFF,
     META: META, META_MAX: META_MAX, metaCost: metaCost, metaBonus: metaBonus,
+    TREE: TREE, TREE_COST: TREE_COST, treeCost: treeCost, treeLv: treeLv,
+    DAILY_RULES: DAILY_RULES, dailyRule: dailyRule,
     RELICS: RELICS, RELIC_STAGES: RELIC_STAGES, hasRelic: hasRelic, pickRelic: pickRelic,
     skillCost: skillCost, dailySeed: dailySeed, upgradeRun: upgradeRun,
     fnv1a: fnv1a, Rng: Rng, stageRng: stageRng,

@@ -57,11 +57,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="민트 던전" data-i18n-content="meta.appleTitle">
-<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.5.0">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=1.5.0">
-<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.5.0">
-<link rel="stylesheet" href="style.css?v=1.5.0">
-<link rel="stylesheet" href="assets/brand.css?v=1.5.0">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.6.0">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=1.6.0">
+<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.6.0">
+<link rel="stylesheet" href="style.css?v=1.6.0">
+<link rel="stylesheet" href="assets/brand.css?v=1.6.0">
 <!-- AdSense — site ownership + Auto ads. Do not remove: without this tag Google cannot verify the site. -->
 <meta name="google-adsense-account" content="ca-pub-4329093663684341">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4329093663684341" crossorigin="anonymous"></script>
@@ -185,6 +185,7 @@
     <section class="daily" aria-labelledby="dailyBtn">
       <button class="mm-btn mm-btn--ghost big-btn daily-btn" id="dailyBtn" type="button">오늘의 던전 · 3/3</button>
       <p class="daily-line" id="dailyLine"></p>
+      <p class="daily-rule" id="dailyRule"></p>
     </section>
 
     <div class="row2 start-more">
@@ -253,9 +254,9 @@
     </section>
 
     <section class="skills" aria-label="스킬" data-i18n-aria-label="a11y.skills">
-      <button class="skill" type="button" data-skill="strike"><span class="skill-k">1</span><b data-i18n="skill.strike">강타</b><span class="skill-cost">6 MP</span><span class="skill-hint" id="hintStrike"></span></button>
-      <button class="skill" type="button" data-skill="barrier"><span class="skill-k">2</span><b data-i18n="skill.barrier">방벽</b><span class="skill-cost">6 MP</span><span class="skill-hint" id="hintBarrier"></span></button>
-      <button class="skill" type="button" data-skill="cleanse"><span class="skill-k">3</span><b data-i18n="skill.cleanse">정화</b><span class="skill-cost">8 MP</span><span class="skill-hint" data-i18n="skill.cleanse.hint">회복 35%</span></button>
+      <button class="skill" type="button" data-skill="strike"><span class="skill-k">1</span><b data-i18n="skill.strike">강타</b><span class="skill-cost">6 MP</span><span class="skill-hint" id="hintStrike"></span><span class="skill-tree" aria-hidden="true"></span></button>
+      <button class="skill" type="button" data-skill="barrier"><span class="skill-k">2</span><b data-i18n="skill.barrier">방벽</b><span class="skill-cost">6 MP</span><span class="skill-hint" id="hintBarrier"></span><span class="skill-tree" aria-hidden="true"></span></button>
+      <button class="skill" type="button" data-skill="cleanse"><span class="skill-k">3</span><b data-i18n="skill.cleanse">정화</b><span class="skill-cost">8 MP</span><span class="skill-hint" id="hintCleanse">회복 35%</span><span class="skill-tree" aria-hidden="true"></span></button>
     </section>
   </main>
 
@@ -296,11 +297,16 @@
   <!-- PERMANENT UPGRADES -->
   <section class="overlay" id="metaSheet" role="dialog" aria-modal="true" aria-labelledby="metaTitle" hidden>
     <div class="panel">
+      <span class="grab" aria-hidden="true"></span>
       <p class="eyebrow">VAULT</p>
       <h2 class="panel-title" id="metaTitle" data-i18n="meta.title">영구 강화</h2>
       <p class="panel-sub" id="metaBank"></p>
-      <p class="panel-hint" data-i18n="meta.hint">모험에서 번 골드는 금고에 남아요. 영구 강화는 일반 모험에만 적용돼요.</p>
-      <div class="meta-list" id="metaList"></div>
+      <div class="meta-tabs" role="tablist" aria-labelledby="metaTitle">
+        <button class="meta-tab" type="button" role="tab" data-tab="stats" aria-selected="true" aria-controls="metaList" data-i18n="meta.tabStats">능력치</button>
+        <button class="meta-tab" type="button" role="tab" data-tab="tree" aria-selected="false" aria-controls="metaList" tabindex="-1" data-i18n="meta.tabTree">스킬 트리</button>
+      </div>
+      <p class="panel-hint" id="metaHint">모험에서 번 골드는 금고에 남아요. 영구 강화는 일반 모험에만 적용돼요.</p>
+      <div class="meta-list" id="metaList" role="tabpanel"></div>
       <button class="mm-btn mm-btn--ghost" id="metaClose" type="button" data-i18n="btn.close">닫기</button>
     </div>
   </section>
@@ -308,6 +314,7 @@
   <!-- CODEX -->
   <section class="overlay" id="codexSheet" role="dialog" aria-modal="true" aria-labelledby="codexTitle" hidden>
     <div class="panel panel--tall">
+      <span class="grab" aria-hidden="true"></span>
       <p class="eyebrow">CODEX</p>
       <h2 class="panel-title" id="codexTitle" data-i18n="codex.title">몬스터 도감</h2>
       <p class="panel-sub" id="codexCount"></p>
@@ -319,6 +326,7 @@
   <!-- ACHIEVEMENTS (v1.5.0) -->
   <section class="overlay" id="achSheet" role="dialog" aria-modal="true" aria-labelledby="achTitle" hidden>
     <div class="panel panel--tall">
+      <span class="grab" aria-hidden="true"></span>
       <p class="eyebrow">ACHIEVEMENTS</p>
       <h2 class="panel-title" id="achTitle" data-i18n="ach.title">업적</h2>
       <p class="panel-sub" id="achCount"></p>
@@ -349,10 +357,10 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="i18n.js?v=1.5.0"></script>
-<script src="assets/i18n.js?v=1.5.0"></script>
-<script src="core.js?v=1.5.0"></script>
-<script src="sfx.js?v=1.5.0"></script>
-<script src="game.js?v=1.5.0"></script>
+<script src="i18n.js?v=1.6.0"></script>
+<script src="assets/i18n.js?v=1.6.0"></script>
+<script src="core.js?v=1.6.0"></script>
+<script src="sfx.js?v=1.6.0"></script>
+<script src="game.js?v=1.6.0"></script>
 </body>
 </html>

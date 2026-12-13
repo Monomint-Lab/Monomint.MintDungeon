@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Mint Dungeon — balance simulation with a simple greedy bot.
-   Usage: node tools/sim.js [runs=200] [seedBase=1] [metaLevel=0] [mode=normal|daily] [diff=easy|normal|hard] [bosses=old|new]
+   Usage: node tools/sim.js [runs=200] [seedBase=1] [metaLevel=0] [mode=normal|daily] [diff=easy|normal|hard] [bosses=old|new] [rule=none|glass|surge|bounty|iron] [tree]
    metaLevel sets every permanent upgrade to that level (0-10).
    The bot is not a strong player; it picks the best single-symbol stroke it
    can find (DFS, length ≤ 8) and uses skills by simple rules. Treat its
@@ -13,7 +13,9 @@ const BASE = +process.argv[3] || 1;
 const META_LV = Math.max(0, Math.min(10, +process.argv[4] || 0));
 const MODE = process.argv[5] === 'daily' ? 'daily' : 'normal';
 const DIFF = C.DIFFS.includes(process.argv[6]) ? process.argv[6] : 'normal';
-const BOSSES = ['old', 'new'].includes(process.argv[7]) ? process.argv[7] : '';   // v1.5.0: force the boss set (default: seed coin flip)
+const BOSSES = ['old', 'new'].includes(process.argv[7]) ? process.argv[7] : '';
+const RULE = C.DAILY_RULES.concat('none').includes(process.argv[8]) ? process.argv[8] : 'none';   // v1.6.0: daily rule (daily mode)
+const TREE = process.argv[9] === 'tree' ? { strike: 3, barrier: 3, cleanse: 3 } : {};               // v1.6.0: full skill tree (normal mode)   // v1.5.0: force the boss set (default: seed coin flip)
 const META = Object.fromEntries(C.META.map(id => [id, META_LV]));
 const SECONDS_PER_TURN = 5; // rough human pace: look, drag, watch the enemy hit
 
@@ -96,7 +98,7 @@ let earnedTotal = 0;
 let wins = 0, turnsTotal = 0, scoreTotal = 0;
 const turnsToStage3 = [], turnsToStage5 = [];
 for (let k = 0; k < RUNS; k++) {
-  const run = C.newRun(BASE + k * 7919, { meta: META, mode: MODE, diff: DIFF, bosses: BOSSES });
+  const run = C.newRun(BASE + k * 7919, { meta: META, mode: MODE, diff: DIFF, bosses: BOSSES, rule: RULE, day: 'sim', tree: TREE });
   let guard = 0;
   while (run.phase !== 'over' && guard++ < 4000) {
     if (run.phase === 'battle') {

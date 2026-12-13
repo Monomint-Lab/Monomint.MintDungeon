@@ -1,4 +1,4 @@
-/* 민트 던전 — UI, input, sound, save. v1.5.0
+/* 민트 던전 — UI, input, sound, save. v1.6.0
    Rules live in core.js (window.MDCore); this file only shows them.
    Storage: localStorage only (monomint.dungeon.v1). No server, no login. */
 (function () {
@@ -29,7 +29,10 @@
   var DAILY_TRIES = 3;
   var save = { v: 3, run: null, drun: null, best: null, sound: true, bank: 0, meta: {}, codex: {},
                daily: { day: '', tries: 0, best: 0, won: false }, diff: 'normal', tut: false,
-               stats: {}, ach: {} };
+               stats: {}, ach: {}, tree: {}, streak: { n: 0, last: '' } };
+  /* v1.6.0: skill tree levels (save.tree = {strike: 0-3, ...}) and the daily
+     streak (save.streak = {n: days in a row, last: 'YYYY-MM-DD' of the last
+     daily clear}). Same save key and version. */
   /* v1.5.0: lifetime stats for the 20 achievements (save.stats) and the day
      each badge was earned (save.ach = {id: 'YYYY-MM-DD'}). Same save key and
      version; older saves simply start with empty stats, seeded from what the
@@ -69,6 +72,10 @@
         var v = d.ach && d.ach[a.id];
         if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) save.ach[a.id] = v;
       });
+      Object.keys(C.TREE).forEach(function (id) { var lv = int(d.tree && d.tree[id], 0, 3); if (lv) save.tree[id] = lv; });
+      var sk = d.streak || {};
+      save.streak = { n: int(sk.n, 0, 1e5), last: typeof sk.last === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sk.last) ? sk.last : '' };
+      if (!save.streak.last) save.streak.n = 0;
       var dl = d.daily || {};
       save.daily = { day: typeof dl.day === 'string' ? dl.day : '', tries: int(dl.tries, 0, DAILY_TRIES),
                      best: int(dl.best, 0, 1e7), won: !!dl.won };
@@ -163,6 +170,17 @@
     if (save.drun && save.drun.day !== day) save.drun = null;   // yesterday's daily run expires
   }
   function dailyLeft() { rollDay(); return Math.max(0, DAILY_TRIES - save.daily.tries); }
+  /* v1.6.0: the day before a 'YYYY-MM-DD' date (local calendar, no time zone math) */
+  function dayBefore(day) {
+    var p = day.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] - 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  /* days in a row with a daily clear; still alive today if the last clear was today or yesterday */
+  function streakNow() {
+    var day = today(), s = save.streak;
+    return s.n > 0 && (s.last === day || s.last === dayBefore(day)) ? s.n : 0;
+  }
+  function ruleText(rule) { return rule ? t('rule.' + rule) + ' — ' + t('rule.' + rule + '.d') : ''; }
 
   /* ---------- codex ---------- */
 
@@ -257,7 +275,9 @@
      'clearGold', 'offers', 'restBtn', 'resultSheet', 'resultTitle', 'resultScore', 'newBest', 'resultDetail',
      'resultBest', 'againBtn', 'copyBtn', 'homeBtn', 'toast', 'soundBtn',
      'coach', 'coachStep', 'coachText', 'coachSkip', 'hintLine', 'firstLine',
-     'achBtn', 'achSheet', 'achList', 'achCount', 'achClose'].forEach(function (id) { el[id] = $(id); });
+     'achBtn', 'achSheet', 'achList', 'achCount', 'achClose',
+     'dailyRule', 'hintCleanse', 'metaHint'].forEach(function (id) { el[id] = $(id); });
+    el.metaTabs = Array.prototype.slice.call(document.querySelectorAll('[data-tab]'));
     el.enemy = document.querySelector('.enemy');
     el.me = document.querySelector('.me');
     el.skills = Array.prototype.slice.call(document.querySelectorAll('.skill'));
@@ -301,7 +321,13 @@
     else el.dailyBtn.textContent = t('daily.play', { n: left, max: DAILY_TRIES });
     el.dailyBtn.disabled = !save.drun && left <= 0;
     el.dailyLine.textContent = save.daily.best ? t('daily.best', { score: save.daily.best }) + (save.daily.won ? ' · ' + t('daily.won') : '') : t('daily.lead');
+    el.dailyRule.textContent = t('daily.rule', { rule: ruleText(C.dailyRule(save.daily.day || today())) }) +
+      (streakNow() ? ' · ' + t('daily.streak', { n: streakNow() }) : '');
     el.metaBtn.textContent = t('meta.open', { n: save.bank });
+    var can = canBuy();
+    el.metaBtn.setAttribute('data-can', can ? String(can) : '');
+    if (can) el.metaBtn.setAttribute('aria-label', t('meta.open', { n: save.bank }) + ' · ' + t('meta.can', { n: can }));
+    else el.metaBtn.removeAttribute('aria-label');
     var found = codexFound();
     el.codexBtn.textContent = t('codex.open', { n: found, max: C.ENEMIES.length - 1 });
     el.codexChip.hidden = found < C.ENEMIES.length - 1;
@@ -350,7 +376,7 @@
 
   function startRun(fresh) {
     if (fresh || !save.run) {
-      run = C.newRun(0, { meta: save.meta, diff: save.diff });
+      run = C.newRun(0, { meta: save.meta, diff: save.diff, tree: save.tree });
       save.run = run;
       persist();
       track('stage_start', { stage: 1, boss: false, mode: 'normal', diff: run.diff });
@@ -373,7 +399,7 @@
       save.daily.tries++;
       run = C.newRun(C.dailySeed(day), { mode: 'daily', day: day });
       save.drun = run;
-      track('daily_start', { try_no: save.daily.tries });
+      track('daily_start', { try_no: save.daily.tries, rule: run.rule });
       track('stage_start', { stage: 1, boss: false, mode: 'daily' });
     }
     persist();
@@ -414,6 +440,7 @@
     el.stageTag.textContent = t('hud.stage', { n: run.stage, last: run.lastStage });
     el.bossTag.hidden = !e.boss;
     el.dailyTag.hidden = run.mode !== 'daily';
+    el.dailyTag.textContent = t('daily.tag') + (run.rule ? ' · ' + t('rule.' + run.rule) : '');
     el.diffTag.hidden = !run.diff || run.diff === 'normal';
     el.diffTag.textContent = t('diff.' + (run.diff || 'normal'));
     el.diffTag.classList.toggle('is-hard', run.diff === 'hard');
@@ -444,12 +471,16 @@
     el.statusChip.hidden = !st.length;
     el.statusChip.textContent = st.join(' · ');
 
-    el.hintStrike.textContent = t('skill.strike.hint', { n: run.atk * 6 });
-    el.hintBarrier.textContent = t('skill.barrier.hint', { n: 25 + run.def * 2 });
+    el.hintStrike.textContent = t('skill.strike.hint', { n: run.atk * (C.treeLv(run, 'strike') >= 1 ? 7 : 6) });
+    el.hintBarrier.textContent = t('skill.barrier.hint', { n: 25 + run.def * 2 + (C.treeLv(run, 'barrier') >= 1 ? 10 : 0) });
+    el.hintCleanse.textContent = t('skill.cleanse.hint', { n: C.treeLv(run, 'cleanse') >= 1 ? 45 : 35 });
+    /* v1.6.0: a skill you can't use now stays pressable (aria-disabled), so a
+       tap explains why and a long press shows what it does. */
     el.skills.forEach(function (b) {
-      var cost = C.skillCost(run, b.getAttribute('data-skill'));
+      var id = b.getAttribute('data-skill'), cost = C.skillCost(run, id), lv = C.treeLv(run, id);
       b.querySelector('.skill-cost').textContent = cost + ' MP';
-      b.disabled = busy || run.phase !== 'battle' || run.skillUsed || run.mp < cost;
+      b.setAttribute('aria-disabled', busy || run.phase !== 'battle' || run.skillUsed || run.mp < cost ? 'true' : 'false');
+      b.querySelector('.skill-tree').textContent = lv ? '\u25C6'.repeat(lv) : '';
     });
     var rel = run.relics || [];
     el.relicRow.hidden = !rel.length;
@@ -691,11 +722,17 @@
     if (C.intent(run).kind === 'bolt') snd('boltWarn', 0, 260);
   }
 
+  function skillNope(id) {
+    sfx.bad(); buzz(30);
+    var b = el.skills.filter(function (x) { return x.getAttribute('data-skill') === id; })[0];
+    if (!b || reduceMotion) return;
+    b.classList.remove('is-nope'); void b.offsetWidth; b.classList.add('is-nope');
+  }
   function castSkill(id) {
     if (busy || !run || run.phase !== 'battle') return;
     var cost = C.skillCost(run, id);
-    if (run.skillUsed) { toast(t('skill.used')); return; }
-    if (run.mp < cost) { toast(t('skill.noMp', { n: cost })); return; }
+    if (run.skillUsed) { skillNope(id); toast(t('skill.used')); return; }
+    if (run.mp < cost) { skillNope(id); toast(t('skill.noMp', { n: cost })); return; }
     var grown = !!run.enemy.grown, foe = enemyName(run.enemy);
     var res = C.castSkill(run, id);
     if (!res.ok) return;
@@ -708,12 +745,21 @@
     if (log.dmg) { float('-' + log.dmg, 'dmg', 0); el.enemy.classList.remove('is-hit'); void el.enemy.offsetWidth; el.enemy.classList.add('is-hit'); }
     if (log.block) float('+' + log.block, 'block', 0);
     if (log.heal) float('+' + log.heal, 'heal', 0);
+    buzz([12, 30, 18]);
+    if (log.unlocked) toast(t('toast.unlocked', { n: log.unlocked }));
     lastLog = esc(t('skill.' + id)) + (log.reflect ? ' · ' + esc(t('log.reflect', { n: log.reflect })) : '');
     if (log.reflect) float('-' + log.reflect, 'hurt', 1);
     phaseFx(log);
     noteToast(log);
     persist();
     afterTurn(log, true);
+  }
+
+  /* v1.6.0: what a skill does with your tree nodes, for the long-press tip */
+  function skillDetail(id) {
+    var lv = run ? C.treeLv(run, id) : (save.tree[id] || 0), parts = [t('skill.' + id + '.d')];
+    C.TREE[id].forEach(function (node, i) { if (lv > i) parts.push(t('tree.' + id + '.' + node + '.d')); });
+    return t('skill.' + id) + ' · ' + parts.join(' · ');
   }
 
   /* ---------- relic sheet (after stages 3, 6, 9, 13, 17) ---------- */
@@ -742,8 +788,41 @@
   /* ---------- permanent upgrades (start screen) ---------- */
 
   var META_ICON = { atk: 's', def: 'b', hp: 'h', heal: 'h', mp: 'm', gold: 'c' };
-  function openMeta() {
+  /* v1.6.0: the vault has two tabs — stats (permanent upgrades) and the skill tree */
+  var metaTab = 'stats';
+  function canBuy() {
+    var n = 0;
+    C.META.forEach(function (id) { var lv = save.meta[id] || 0; if (lv < C.META_MAX && save.bank >= C.metaCost(lv)) n++; });
+    Object.keys(C.TREE).forEach(function (id) { var lv = save.tree[id] || 0; if (lv < 3 && save.bank >= C.treeCost(lv)) n++; });
+    return n;
+  }
+  function treeHtml() {
+    return Object.keys(C.TREE).map(function (id) {
+      var lv = save.tree[id] || 0;
+      return '<div class="tree-row"><p class="tree-head"><b>' + esc(t('skill.' + id)) + '</b> <span class="lv">' + lv + '/3</span></p>' +
+        '<div class="tree-nodes">' + C.TREE[id].map(function (node, i) {
+          var own = lv > i, next = lv === i, cost = C.treeCost(i), ok = next && save.bank >= cost;
+          var state = own ? 'is-own' : next ? 'is-next' : 'is-locked';
+          return '<button class="tree-node ' + state + '" type="button" data-tree="' + id + '"' + (ok ? '' : ' disabled') +
+            ' aria-label="' + esc(t('tree.' + id + '.' + node) + ', ' + t('tree.' + id + '.' + node + '.d') + ', ' +
+              (own ? t('tree.own') : next ? t('clear.cost', { n: cost }) : t('tree.locked'))) + '">' +
+            '<span class="tree-tier">' + (i + 1) + '</span><b>' + esc(t('tree.' + id + '.' + node)) + '</b>' +
+            '<span>' + esc(t('tree.' + id + '.' + node + '.d')) + '</span>' +
+            '<span class="tree-cost">' + esc(own ? t('tree.own') : next ? t('clear.cost', { n: cost }) : t('tree.locked')) + '</span></button>';
+        }).join('') + '</div></div>';
+    }).join('');
+  }
+  function openMeta(tab) {
+    if (tab) metaTab = tab;
     el.metaBank.textContent = t('meta.bank', { n: save.bank });
+    el.metaTabs.forEach(function (b) {
+      var on = b.getAttribute('data-tab') === metaTab;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    el.metaHint.textContent = t(metaTab === 'tree' ? 'tree.hint' : 'meta.hint');
+    el.metaSheet.hidden = false;
+    if (metaTab === 'tree') { el.metaList.innerHTML = treeHtml(); return; }
     el.metaList.innerHTML = C.META.map(function (id) {
       var lv = save.meta[id] || 0, cost = C.metaCost(lv), max = lv >= C.META_MAX;
       return '<div class="meta-row">' +
@@ -754,7 +833,21 @@
         '<button class="mm-btn meta-buy" type="button" data-meta="' + id + '"' + (max || save.bank < cost ? ' disabled' : '') + '>' +
         esc(max ? t('meta.max') : t('clear.cost', { n: cost })) + '</button></div>';
     }).join('');
-    el.metaSheet.hidden = false;
+  }
+  function buyTree(id) {
+    var lv = save.tree[id] || 0, cost = C.treeCost(lv);
+    if (lv >= 3 || save.bank < cost) { sfx.bad(); return; }
+    save.bank -= cost;
+    save.tree[id] = lv + 1;
+    sfx.buy(); buzz(20);
+    track('tree_buy', { skill: id, tier: lv + 1 });
+    persist();
+    openMeta('tree');
+    var nodes = el.metaList.querySelectorAll('[data-tree="' + id + '"]'), got = nodes[lv];
+    if (got && !reduceMotion) got.classList.add('is-got');
+    var nx = nodes[lv + 1];
+    if (nx && !nx.disabled) nx.focus(); else el.metaClose.focus();
+    renderStart();
   }
   function buyMeta(id) {
     var lv = save.meta[id] || 0, cost = C.metaCost(lv);
@@ -854,7 +947,13 @@
       rollDay();
       isBest = r.score > save.daily.best;
       if (isBest) save.daily.best = r.score;
-      if (r.won && !save.daily.won) { save.daily.won = true; bank *= 2; doubled = true; }
+      if (r.won && !save.daily.won) {
+        save.daily.won = true; bank *= 2; doubled = true;
+        /* v1.6.0: days in a row with a daily clear */
+        var day = save.daily.day;
+        if (save.streak.last !== day) save.streak = { n: save.streak.last === dayBefore(day) ? save.streak.n + 1 : 1, last: day };
+        track('daily_streak', { days: save.streak.n });
+      }
       save.drun = null;
     } else {
       isBest = !save.best || r.score > save.best.score;
@@ -889,7 +988,8 @@
   function copyResult() {
     var r = run && run.result; if (!r) return;
     var text = run.mode === 'daily'
-      ? t(r.won ? 'result.shareDailyWin' : 'result.shareDaily', { day: run.day, stage: r.stage, score: r.score, url: URL_HOME })
+      ? t(r.won ? 'result.shareDailyWin' : 'result.shareDaily', { day: run.day, stage: r.stage, score: r.score, url: URL_HOME,
+          rule: run.rule ? t('rule.' + run.rule) : '-' }) + (r.won && streakNow() > 1 ? ' ' + t('result.shareStreak', { n: streakNow() }) : '')
       : r.won ? t('result.shareWin', { score: r.score, url: URL_HOME }) : t('result.share', { stage: r.stage, score: r.score, url: URL_HOME });
     var done = function () { toast(t('result.copied')); track('share_result', { method: 'copy', stage: r.stage, score: r.score }); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1085,7 +1185,21 @@
     el.board.addEventListener('focus', function () { paintPath(); });
     el.board.addEventListener('blur', function () { paintPath(); });
     document.addEventListener('keydown', onGlobalKey);
-    el.skills.forEach(function (b) { b.addEventListener('click', function () { castSkill(b.getAttribute('data-skill')); }); });
+    /* v1.6.0: tap casts; a long press (0.45 s) shows what the skill does and casts nothing */
+    el.skills.forEach(function (b) {
+      var timer = 0, held = false;
+      function stop() { clearTimeout(timer); timer = 0; }
+      b.addEventListener('pointerdown', function () {
+        held = false; stop();
+        timer = setTimeout(function () { held = true; timer = 0; buzz(15); toast(skillDetail(b.getAttribute('data-skill'))); }, 450);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { b.addEventListener(n, stop); });
+      b.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+      b.addEventListener('click', function () {
+        if (held) { held = false; return; }
+        castSkill(b.getAttribute('data-skill'));
+      });
+    });
     el.giveUpBtn.addEventListener('click', giveUp);
     el.offers.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-offer]');
@@ -1108,11 +1222,43 @@
       var i = C.DIFFS.indexOf(save.diff);
       setDiff(C.DIFFS[(i + step + C.DIFFS.length) % C.DIFFS.length], true);
     });
-    el.metaBtn.addEventListener('click', function () { openMeta(); setTimeout(function () { el.metaClose.focus(); }, 30); });
+    el.metaBtn.addEventListener('click', function () { openMeta('stats'); setTimeout(function () { el.metaClose.focus(); }, 30); });
     el.codexBtn.addEventListener('click', function () { openCodex(); setTimeout(function () { el.codexClose.focus(); }, 30); });
     el.metaList.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-meta]');
       if (b && !b.disabled) buyMeta(b.getAttribute('data-meta'));
+      var n = ev.target.closest('[data-tree]');
+      if (n && !n.disabled) buyTree(n.getAttribute('data-tree'));
+    });
+    el.metaTabs.forEach(function (b) {
+      b.addEventListener('click', function () { openMeta(b.getAttribute('data-tab')); });
+      b.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+        var o = el.metaTabs.filter(function (x) { return x !== b; })[0];
+        openMeta(o.getAttribute('data-tab')); o.focus(); ev.preventDefault();
+      });
+    });
+    /* v1.6.0: on a phone, drag a sheet's top edge down to close it */
+    ['metaSheet', 'codexSheet', 'achSheet'].forEach(function (id) {
+      var panel = el[id].querySelector('.panel'), y0 = null, dy = 0;
+      panel.addEventListener('pointerdown', function (ev) {
+        if (ev.pointerType !== 'touch' || panel.scrollTop > 0) return;
+        if (ev.clientY - panel.getBoundingClientRect().top > 64) return;
+        y0 = ev.clientY; dy = 0;
+      });
+      panel.addEventListener('pointermove', function (ev) {
+        if (y0 === null) return;
+        dy = Math.max(0, ev.clientY - y0);
+        if (!reduceMotion) panel.style.transform = 'translateY(' + dy + 'px)';
+      });
+      function end() {
+        if (y0 === null) return;
+        y0 = null; panel.style.transform = '';
+        if (dy > 80) { buzz(10); closeSheets(); }
+        dy = 0;
+      }
+      panel.addEventListener('pointerup', end);
+      panel.addEventListener('pointercancel', end);
     });
     el.metaClose.addEventListener('click', closeSheets);
     el.codexClose.addEventListener('click', closeSheets);
@@ -1214,7 +1360,8 @@
     el.resultTitle.textContent = r.won ? t(daily ? 'result.dailyWin' : 'result.win') : t('result.lose', { n: r.stage });
     el.resultScore.textContent = t('result.score', { n: r.score });
     el.resultDetail.textContent = t('result.detail', { cleared: r.cleared, boss: run.bossKills, turns: run.turns }) +
-      (daily ? '' : ' · ' + t('result.diff', { name: t('diff.' + (run.diff || 'normal')) }));
+      (daily ? (run.rule ? ' · ' + t('rule.' + run.rule) : '') + (r.won && streakNow() ? ' · ' + t('daily.streak', { n: streakNow() }) : '')
+        : ' · ' + t('result.diff', { name: t('diff.' + (run.diff || 'normal')) }));
     el.resultBank.textContent = t(r.doubled ? 'result.bankDouble' : 'result.bank', { n: r.banked || 0, total: save.bank });
     if (daily) {
       var left = dailyLeft();
