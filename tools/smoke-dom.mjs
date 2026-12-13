@@ -86,6 +86,8 @@ for (const lang of ['ko', 'en']) {
     while (cur < t) { key(w, board, 'ArrowDown'); cur += 6; }
     while (cur > t) { key(w, board, 'ArrowUp'); cur -= 6; }
   };
+  // keep the first stroke from ending the stage (a lucky crit board would skip the guide's step 2)
+  run.enemy.hp = run.enemy.maxHp = 999;
   for (const i of stroke) { goTo(i); key(w, board, 'Enter'); }
   if (!/\d/.test(d.getElementById('preview').textContent)) fail('preview shows no numbers: ' + d.getElementById('preview').textContent);
   key(w, board, 'Enter'); // fire on the last tile
