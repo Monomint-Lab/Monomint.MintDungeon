@@ -368,6 +368,112 @@ for (const lang of ['ko', 'en']) {
 }
 
 for (const lang of ['ko', 'en']) {
+  console.log('v1.6.0 vault tabs, skill tree, daily rule, touch ' + lang);
+  const ko = lang === 'ko';
+  const { d, w, errors } = await open('index.html', lang, { v: 3, run: null, best: { stage: 3, score: 300, won: false }, sound: true, bank: 500 });
+  const C = w.MDCore;
+  const raw = id => { const tx = d.getElementById(id).textContent; if (/[{}]/.test(tx)) fail(id + ' has a raw placeholder: ' + tx); return tx; };
+  // start screen: today's rule and the buyable badge
+  const rule = C.dailyRule(w.__md.save.daily.day);
+  if (!raw('dailyRule').includes(w.MonoMintI18n.t('rule.' + rule))) fail('daily rule line: ' + raw('dailyRule'));
+  if (!(+d.getElementById('metaBtn').getAttribute('data-can') > 0)) fail('meta button should show buyable upgrades');
+  // vault: tabs, then buy strike tier 1 and 2
+  d.getElementById('metaBtn').click();
+  await sleep(40);
+  const tabs = d.querySelectorAll('[data-tab]');
+  if (tabs.length !== 2 || tabs[0].getAttribute('aria-selected') !== 'true') fail('vault should open on the stats tab');
+  if (d.querySelectorAll('#metaList .meta-row').length !== 6) fail('stats tab should list 6 upgrades');
+  key(w, tabs[0], 'ArrowRight');
+  await sleep(20);
+  if (tabs[1].getAttribute('aria-selected') !== 'true' || d.activeElement !== tabs[1]) fail('arrow key should move to the tree tab');
+  if (d.querySelectorAll('#metaList .tree-node').length !== 9) fail('tree tab should show 9 nodes');
+  raw('metaList'); raw('metaHint');
+  const strike = () => d.querySelectorAll('#metaList [data-tree="strike"]');
+  if (strike()[1].disabled === false) fail('tier 2 must wait for tier 1');
+  strike()[0].click();
+  strike()[1].click();
+  const sv = w.__md.save;
+  if (sv.tree.strike !== 2 || sv.bank !== 500 - 60 - 120) fail('tree buy: ' + JSON.stringify(sv.tree) + ' bank ' + sv.bank);
+  if (!strike()[0].classList.contains('is-own') || !strike()[1].classList.contains('is-own')) fail('owned nodes not marked');
+  const ev = (w.dataLayer || []).map(a => Array.from(a)).filter(a => a[0] === 'event' && a[1] === 'tree_buy');
+  if (ev.length !== 2) fail('tree_buy should be tracked twice');
+  key(w, d, 'Escape');
+  if (!d.getElementById('metaSheet').hidden) fail('Esc should close the vault');
+  // a normal run uses the tree: strike costs 5, hint says ATK×7
+  d.getElementById('playBtn').click();
+  await settle(w, 20);
+  const r = w.__md.run;
+  if (r.tree.strike !== 2) fail('the run should carry the tree');
+  const sb = d.querySelector('.skill[data-skill="strike"]');
+  if (!/^5 MP$/.test(sb.querySelector('.skill-cost').textContent)) fail('strike should cost 5 MP: ' + sb.querySelector('.skill-cost').textContent);
+  if (!raw('hintStrike').includes(String(r.atk * 7))) fail('strike hint should use ATK×7');
+  if (sb.querySelector('.skill-tree').textContent.length !== 2) fail('skill button should show 2 tree marks');
+  raw('hintCleanse');
+  // not enough MP: the button stays pressable, explains and shakes
+  r.mp = 0; w.MonoMintI18n.setLang(lang); await settle(w, 10);
+  if (sb.getAttribute('aria-disabled') !== 'true') fail('strike should read as unavailable');
+  sb.click();
+  if (!(ko ? /MP/ : /MP/).test(raw('toast'))) fail('tapping an unavailable skill should explain: ' + raw('toast'));
+  if (sb.classList.contains('is-nope')) fail('reduced motion (this harness) must not shake the skill');
+  if (r.mp !== 0 || r.skillUsed) fail('an unavailable skill must not cast');
+  // long press shows the skill with its tree effects and does not cast
+  r.mp = 10; w.MonoMintI18n.setLang(lang); await settle(w, 10);
+  sb.dispatchEvent(new w.Event('pointerdown', { bubbles: true }));
+  await sleep(500);
+  sb.dispatchEvent(new w.Event('pointerup', { bubbles: true }));
+  sb.click();
+  if (r.skillUsed) fail('a long press must not cast');
+  if (!raw('toast').includes(w.MonoMintI18n.t('tree.strike.thrift.d'))) fail('long press tip should list tree effects: ' + raw('toast'));
+  sb.click();
+  await settle(w, 20);
+  if (!r.skillUsed && r.phase === 'battle') fail('a normal tap should cast');
+  d.getElementById('giveUpBtn').click(); d.getElementById('giveUpBtn').click();
+  await settle(w, 20);
+  d.getElementById('homeBtn').click();
+  // daily: rule on the battle tag, streak after a win
+  const day = w.__md.save.daily.day;
+  const prev = new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10) - 1);
+  sv.streak = { n: 2, last: prev.getFullYear() + '-' + String(prev.getMonth() + 1).padStart(2, '0') + '-' + String(prev.getDate()).padStart(2, '0') };
+  d.getElementById('dailyBtn').click();
+  await settle(w, 20);
+  const dr = w.__md.run;
+  if (dr.mode !== 'daily' || dr.rule !== rule) fail('daily run should carry today\'s rule');
+  if (Object.keys(dr.tree).length) fail('the daily run must ignore the tree');
+  if (!raw('dailyTag').includes(w.MonoMintI18n.t('rule.' + rule))) fail('battle tag should name the rule: ' + raw('dailyTag'));
+  C.startStage(dr, 5);
+  dr.enemy.hp = 1; dr.mp = 10; dr.skillUsed = false;
+  w.MonoMintI18n.setLang(lang); await settle(w, 10);
+  key(w, d, '1');
+  await settle(w, 40);
+  if (!dr.result || !dr.result.won) fail('daily should be won');
+  if (sv.streak.n !== 3 || sv.streak.last !== day) fail('streak should be 3: ' + JSON.stringify(sv.streak));
+  if (!raw('resultDetail').includes(ko ? '연속 3일' : '3-day streak')) fail('result should show the streak: ' + raw('resultDetail'));
+  if (!(w.dataLayer || []).some(a => a[0] === 'event' && a[1] === 'daily_streak' && a[2] && a[2].days === 3)) fail('daily_streak not tracked');
+  // sheets close on a downward drag from the top edge (touch)
+  d.getElementById('homeBtn').click();
+  d.getElementById('codexBtn').click();
+  await sleep(30);
+  const panel = d.querySelector('#codexSheet .panel');
+  const pe = (type, y) => { const e = new w.Event(type, { bubbles: true }); e.pointerType = 'touch'; e.clientY = y; panel.dispatchEvent(e); };
+  pe('pointerdown', 10); pe('pointermove', 60); pe('pointerup', 60);
+  if (d.getElementById('codexSheet').hidden) fail('a short drag should not close the sheet');
+  pe('pointerdown', 10); pe('pointermove', 140); pe('pointerup', 140);
+  if (!d.getElementById('codexSheet').hidden) fail('a long drag down should close the sheet');
+  errors.forEach(e => fail('script error: ' + e));
+}
+
+{
+  console.log('v1.6.0 older save keeps working');
+  const { d, w, errors } = await open('index.html', 'ko', { v: 3, run: null, best: null, sound: true, bank: 10,
+    tree: { strike: 7, bogus: 2 }, streak: { n: 'x', last: 'yesterday' } });
+  const sv = w.__md.save;
+  if (sv.tree.strike !== 3 || 'bogus' in sv.tree) fail('tree should be clamped: ' + JSON.stringify(sv.tree));
+  if (sv.streak.n !== 0 || sv.streak.last !== '') fail('bad streak should reset: ' + JSON.stringify(sv.streak));
+  if (d.getElementById('metaBtn').getAttribute('data-can') !== '') fail('10G buys nothing');
+  errors.forEach(e => fail('script error: ' + e));
+}
+
+for (const lang of ['ko', 'en']) {
   console.log('guide.html ' + lang);
   const { d, errors } = await open('guide.html', lang);
   const banner = d.getElementById('enNotice');

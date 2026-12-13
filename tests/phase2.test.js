@@ -17,7 +17,7 @@ test('permanent upgrades shape a new normal run, never a daily run', () => {
   const meta = { atk: 4, def: 3, hp: 2, heal: 6, mp: 3, gold: 5 };
   const r = C.newRun(11, { meta });
   assert.deepEqual([r.atk, r.def, r.maxHp, r.hp, r.heal, r.mp, r.goldPct], [6, 4, 110, 110, 5, 3, 50]);
-  const d = C.newRun(11, { meta, mode: 'daily', day: '2026-12-13' });
+  const d = C.newRun(11, { meta, mode: 'daily', day: '2026-12-13', rule: 'none' });   // v1.6.0: no daily rule
   assert.deepEqual([d.atk, d.def, d.maxHp, d.heal, d.mp, d.goldPct], [4, 3, 100, 3, 0, 0]);
   assert.equal(d.lastStage, 5);
 });
