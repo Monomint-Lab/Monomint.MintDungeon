@@ -1,4 +1,4 @@
-/* 민트 던전 — UI, input, sound, save. v1.8.1
+/* 민트 던전 — UI, input, sound, save. v1.9.0
    Rules live in core.js (window.MDCore); this file only shows them.
    Storage: localStorage only (monomint.dungeon.v1). No server, no login. */
 (function () {
@@ -282,7 +282,7 @@
      'board', 'trail', 'trailLine', 'floats', 'preview', 'meBar', 'meFill', 'meHp', 'blockVal', 'blockChip',
      'mpVal', 'goldVal', 'statusChip', 'hintStrike', 'hintBarrier', 'giveUpBtn', 'clearSheet', 'clearTitle',
      'clearGold', 'offers', 'restBtn', 'resultSheet', 'resultTitle', 'resultScore', 'newBest', 'resultDetail',
-     'resultBest', 'againBtn', 'copyBtn', 'homeBtn', 'toast', 'soundBtn',
+     'resultBest', 'againBtn', 'copyBtn', 'homeBtn', 'toast', 'soundBtn', 'resultGoals', 'goalsList', 'goalBtn',
      'coach', 'coachStep', 'coachText', 'coachSkip', 'hintLine', 'firstLine',
      'achBtn', 'achSheet', 'achList', 'achCount', 'achClose',
      'dailyRule', 'hintCleanse', 'metaHint',
@@ -1560,6 +1560,12 @@
       else if (run && run.mode === 'daily') startDaily(); else startRun(true);
     });
     el.homeBtn.addEventListener('click', function () { el.resultSheet.hidden = true; run = null; showStart(); });
+    el.goalBtn.addEventListener('click', function () {
+      track('goal_vault', { bank: save.bank });
+      el.resultSheet.hidden = true; run = null; showStart();
+      openMeta('stats');
+      setTimeout(function () { el.metaClose.focus(); }, 30);
+    });
     el.copyBtn.addEventListener('click', copyResult);
     el.shareBtn.addEventListener('click', shareResult);
     el.cardBtn.addEventListener('click', saveCard);
@@ -1736,10 +1742,31 @@
       el.againBtn.textContent = t('result.again');
       el.againBtn.disabled = false;
     }
+    goalsText();
+  }
+
+  /* v1.9.0: next goals under the result — what the banked gold buys now (or
+     how much the cheapest upgrade still needs) and the closest badge. Not
+     shown after a practice run, which banks nothing. */
+  function goalsText() {
+    var goals = run && run.practice ? [] : C.nextGoals({ bank: save.bank, meta: save.meta, tree: save.tree, stats: save.stats, ach: save.ach });
+    var buy = false;
+    el.goalsList.innerHTML = goals.map(function (g) {
+      var line;
+      if (g.kind === 'buy') { buy = true; line = t('goal.buy', { bank: g.bank, n: g.n }); }
+      else if (g.kind === 'save') {
+        var name = g.id.indexOf('tree.') === 0 ? t('goal.tree', { skill: t('skill.' + g.id.slice(5)) }) : t('meta.' + g.id);
+        line = t('goal.save', { name: name, gap: g.gap });
+      } else line = t('goal.ach', { name: t('ach.' + g.id), have: g.have, goal: g.goal });
+      return '<li class="goal goal--' + g.kind + '">' + esc(line) + '</li>';
+    }).join('');
+    el.resultGoals.hidden = goals.length === 0;
+    el.goalBtn.hidden = !buy;
+    return goals;
   }
 
   /* test hook for tools/qa.mjs and tools/smoke-dom.mjs */
-  window.__md = { get run() { return run; }, get save() { return save; }, checkAch: checkAch,
+  window.__md = { get run() { return run; }, get save() { return save; }, checkAch: checkAch, goals: function () { return C.nextGoals({ bank: save.bank, meta: save.meta, tree: save.tree, stats: save.stats, ach: save.ach }); },
     get song() { return chip && chip.song || ''; },
     get surges() { return surges; },
     /* v1.8.1 QA: draw a stroke tile by tile without a finger */

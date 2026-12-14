@@ -323,6 +323,15 @@ button, .mm-btn, .offer, .skill, .diff-opt { touch-action: manipulation; }
 .codex-txt .codex-tip { color: var(--mint); }
 .codex-kills { font-size: 12px; color: var(--gold); font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .result-bank { color: var(--mint); }
+/* v1.9.0: next goals under the result */
+.result-goals { width: 100%; max-width: 360px; margin: 2px auto 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .03); text-align: left; }
+.goals-title { margin: 0 0 4px; font-size: 11px; font-weight: 900; letter-spacing: .08em; color: var(--mint); }
+.goals-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.goal { position: relative; padding-left: 14px; font-size: 13px; line-height: 1.45; color: var(--ink); }
+.goal::before { content: ''; position: absolute; left: 2px; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
+.goal--buy::before { background: var(--gold); }
+.goal--ach::before { background: var(--mint); }
+.goals-btn { width: 100%; min-height: 44px; margin-top: 8px; }
 
 .foot { margin-top: 6px; }
 .ad-slot { width: 100%; min-height: 0; }

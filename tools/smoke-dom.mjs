@@ -147,7 +147,20 @@ for (const lang of ['ko', 'en']) {
   if (!/\d/.test(d.getElementById('resultBank').textContent)) fail('result shows no banked gold');
   const banked = w.__md.save.bank;
   if (!(banked > 0)) fail('bank did not grow: ' + banked);
-  d.getElementById('homeBtn').click();
+  // v1.9.0 next goals: the vault line and the closest badge, no raw placeholders
+  const goals = d.getElementById('resultGoals');
+  const gl = [...d.querySelectorAll('#goalsList li')].map(x => x.textContent);
+  if (goals.hidden || gl.length < 1) fail('result should show next goals');
+  if (gl.some(x => /[{}]|undefined|NaN/.test(x))) fail('goal line has a raw placeholder: ' + gl.join(' | '));
+  const g0 = w.__md.goals();
+  if (g0.length !== gl.length) fail('goal count should match the core: ' + gl.length + ' vs ' + g0.length);
+  if (d.getElementById('goalBtn').hidden !== !g0.some(g => g.kind === 'buy')) fail('vault button should show only when an upgrade is buyable');
+  if (!d.getElementById('goalBtn').hidden) {
+    d.getElementById('goalBtn').click(); await settle(w, 20);
+    if (!d.getElementById('resultSheet').hidden || d.getElementById('metaSheet').hidden) fail('vault button should open the vault');
+    if (d.getElementById('startScreen').hidden) fail('vault button should leave the start screen under the vault');
+    d.getElementById('metaClose').click(); await settle(w, 10);
+  } else d.getElementById('homeBtn').click();
   if (d.getElementById('startScreen').hidden) fail('home did not show start');
 
   // daily dungeon: 5 stages, try counted, separate best
@@ -527,6 +540,7 @@ for (const lang of ['ko', 'en']) {
   if (!$('dailyTag').textContent.includes('2026-01-05')) fail('battle tag should name the practice day');
   $('giveUpBtn').click(); $('giveUpBtn').click(); await settle(w, 20);
   if (w.__md.save.bank !== bank) fail('practice should bank nothing');
+  if (!$('resultGoals').hidden) fail('practice result should not show next goals');
   if ($('againBtn').disabled) fail('practice can always go again');
   const svg2 = $('shareCard').querySelector('svg');
   if (!svg2 || !svg2.textContent.includes(C.seedCode(0, '2026-01-05'))) fail('practice card should carry the daily code');

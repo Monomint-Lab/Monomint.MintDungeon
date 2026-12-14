@@ -1,4 +1,4 @@
-/* Mint Dungeon — KO/EN dictionary (v1.7.1). Loaded BEFORE assets/i18n.js. */
+/* Mint Dungeon — KO/EN dictionary (v1.9.0). Loaded BEFORE assets/i18n.js. */
 window.MM_I18N = {
   ko: {
     'doc.title': '민트 던전 — 한 붓 퍼즐 던전 RPG · MonoMint',
@@ -249,6 +249,12 @@ window.MM_I18N = {
     'result.copied': '복사했어요',
     'result.again': '다시 도전',
     'result.home': '처음으로',
+    'goal.title': '다음 목표',
+    'goal.buy': '금고 {bank}G로 지금 강화 {n}개를 살 수 있어요',
+    'goal.save': '{name}까지 {gap}G 남았어요',
+    'goal.tree': '{skill} 스킬 트리',
+    'goal.ach': '다음 업적 · {name} {have}/{goal}',
+    'goal.open': '금고 열기',
     'result.share': '민트 던전 — 스테이지 {stage} · {score}점. {url}',
     'result.shareWin': '민트 던전 클리어 — {score}점. {url}',
 
@@ -623,6 +629,12 @@ window.MM_I18N = {
     'result.copied': 'Copied',
     'result.again': 'Try again',
     'result.home': 'Home',
+    'goal.title': 'Next goals',
+    'goal.buy': 'Your {bank}G buys {n} upgrades right now',
+    'goal.save': '{gap}G more for {name}',
+    'goal.tree': '{skill} skill tree',
+    'goal.ach': 'Next badge · {name} {have}/{goal}',
+    'goal.open': 'Open the vault',
     'result.share': 'Mint Dungeon — stage {stage} · {score} pts. {url}',
     'result.shareWin': 'Cleared Mint Dungeon — {score} pts. {url}',
 
