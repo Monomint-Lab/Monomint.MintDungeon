@@ -57,11 +57,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="민트 던전" data-i18n-content="meta.appleTitle">
-<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.7.0">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=1.7.0">
-<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.7.0">
-<link rel="stylesheet" href="style.css?v=1.7.0">
-<link rel="stylesheet" href="assets/brand.css?v=1.7.0">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.7.1">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=1.7.1">
+<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.7.1">
+<link rel="stylesheet" href="style.css?v=1.7.1">
+<link rel="stylesheet" href="assets/brand.css?v=1.7.1">
 <!-- AdSense — site ownership + Auto ads. Do not remove: without this tag Google cannot verify the site. -->
 <meta name="google-adsense-account" content="ca-pub-4329093663684341">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4329093663684341" crossorigin="anonymous"></script>
@@ -179,6 +179,7 @@
     <div class="start-actions">
       <button class="mm-btn big-btn" id="playBtn" type="button" data-i18n="start.play">모험 시작</button>
       <p class="first-line" id="firstLine" data-i18n="start.first" hidden>첫 판은 30초 안내와 함께 시작해요. 언제든 건너뛸 수 있어요.</p>
+      <button class="mm-btn mm-btn--ghost tut-btn" id="tutBtn" type="button" data-i18n="start.tut">30초 튜토리얼</button>
       <button class="mm-btn mm-btn--ghost big-btn" id="newRunBtn" type="button" data-i18n="start.newRun" hidden>새로 시작</button>
     </div>
 
@@ -319,10 +320,26 @@
     <div class="panel panel--tall">
       <span class="grab" aria-hidden="true"></span>
       <p class="eyebrow">CODEX</p>
-      <h2 class="panel-title" id="codexTitle" data-i18n="codex.title">몬스터 도감</h2>
+      <h2 class="panel-title" id="codexTitle" data-i18n="codex.title">도감</h2>
+      <div class="meta-tabs codex-tabs" role="tablist" aria-labelledby="codexTitle">
+        <button class="meta-tab" id="ctab-enemy" type="button" role="tab" data-ctab="enemy" aria-selected="true" aria-controls="codexList">몬스터</button>
+        <button class="meta-tab" id="ctab-relic" type="button" role="tab" data-ctab="relic" aria-selected="false" aria-controls="codexList" tabindex="-1">유물</button>
+      </div>
       <p class="panel-sub" id="codexCount"></p>
-      <div class="codex-list" id="codexList"></div>
+      <div class="codex-bar" id="codexBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="codexCount"><i></i></div>
+      <div class="codex-list" id="codexList" role="tabpanel"></div>
       <button class="mm-btn mm-btn--ghost" id="codexClose" type="button" data-i18n="btn.close">닫기</button>
+    </div>
+  </section>
+
+  <!-- TUTORIAL DONE (v1.7.1) -->
+  <section class="overlay" id="tutSheet" role="dialog" aria-modal="true" aria-labelledby="tutTitle" hidden>
+    <div class="panel">
+      <p class="eyebrow">TUTORIAL</p>
+      <h2 class="panel-title" id="tutTitle">튜토리얼 끝!</h2>
+      <p class="panel-sub" id="tutLine"></p>
+      <button class="mm-btn big-btn" id="tutPlay" type="button">모험 시작</button>
+      <button class="mm-btn mm-btn--ghost" id="tutHome" type="button" data-i18n="tut.home">처음으로</button>
     </div>
   </section>
 
@@ -381,10 +398,10 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="i18n.js?v=1.7.0"></script>
-<script src="assets/i18n.js?v=1.7.0"></script>
-<script src="core.js?v=1.7.0"></script>
-<script src="sfx.js?v=1.7.0"></script>
-<script src="game.js?v=1.7.0"></script>
+<script src="i18n.js?v=1.7.1"></script>
+<script src="assets/i18n.js?v=1.7.1"></script>
+<script src="core.js?v=1.7.1"></script>
+<script src="sfx.js?v=1.7.1"></script>
+<script src="game.js?v=1.7.1"></script>
 </body>
 </html>

@@ -453,3 +453,14 @@ button, .mm-btn, .offer, .skill, .diff-opt { touch-action: manipulation; }
 .seed-info { min-height: 20px; margin: 8px 0 10px; font-size: 13px; color: var(--mint); }
 .seed-info.is-bad { color: #ff9b9b; }
 .seed-info:empty { min-height: 0; margin: 4px 0; }
+
+/* ---------- v1.7.1: codex tabs, tutorial ---------- */
+.codex-tabs { margin: 8px 0 4px; }
+.codex-bar { height: 6px; margin: 0 0 10px; border-radius: 999px; background: rgba(255, 255, 255, .06); overflow: hidden; }
+.codex-bar i { display: block; height: 100%; width: 0; background: var(--mint); border-radius: inherit; transition: width .3s ease; }
+.codex-row.is-boss { border-color: rgba(255, 196, 106, .45); }
+.codex-tag { font-style: normal; font-size: 10px; font-weight: 900; padding: 1px 6px; margin-left: 4px; border-radius: 999px; background: var(--gold); color: #1b1404; vertical-align: 2px; }
+.codex-txt .codex-where { color: var(--dim); font-size: 11px; }
+.codex-art--relic svg { width: 28px; height: 28px; color: var(--gold); }
+.tut-btn { width: 100%; max-width: 360px; min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .codex-bar i { transition: none; } }
