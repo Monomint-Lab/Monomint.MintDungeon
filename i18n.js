@@ -1,4 +1,4 @@
-/* Mint Dungeon — KO/EN dictionary (v1.9.0). Loaded BEFORE assets/i18n.js. */
+/* Mint Dungeon — KO/EN dictionary (v2.0.0). Loaded BEFORE assets/i18n.js. */
 window.MM_I18N = {
   ko: {
     'doc.title': '민트 던전 — 한 붓 퍼즐 던전 RPG · MonoMint',
@@ -255,6 +255,20 @@ window.MM_I18N = {
     'goal.tree': '{skill} 스킬 트리',
     'goal.ach': '다음 업적 · {name} {have}/{goal}',
     'goal.open': '금고 열기',
+    'hero.label': '출정할 캐릭터',
+    'hero.knight': '민트 기사', 'hero.knight.d': '최대 HP +10 · 방패 효과 ×1.25 · 방벽 방어 +10',
+    'hero.rogue': '그림자 도적', 'hero.rogue.d': '검 5칸 이상 한 줄은 치명타 ×1.5 · 강타 MP −1',
+    'hero.sage': '숲 현자', 'hero.sage.d': '회복 효과 ×1.2 · 스테이지마다 MP +1 · 정화 MP −1',
+    'hero.best': '최고 {n}층',
+    'hero.new': '첫 출정',
+    'hero.nextRun': '진행 중인 모험은 {name}로 이어가요',
+    'combo.chip': '콤보 {n}/{max}',
+    'fever.chip': '피버 {n}턴',
+    'fever.start': '콤보 피버! {n}턴 동안 피해 ×{x}',
+    'fever.end': '피버 끝 · 다시 긴 붓 3번',
+    'float.crit': '치명타!',
+    'float.fever': 'FEVER',
+    'float.blocked': '막음',
     'result.share': '민트 던전 — 스테이지 {stage} · {score}점. {url}',
     'result.shareWin': '민트 던전 클리어 — {score}점. {url}',
 
@@ -635,6 +649,20 @@ window.MM_I18N = {
     'goal.tree': '{skill} skill tree',
     'goal.ach': 'Next badge · {name} {have}/{goal}',
     'goal.open': 'Open the vault',
+    'hero.label': 'Choose your hero',
+    'hero.knight': 'Mint Knight', 'hero.knight.d': 'Max HP +10 · Shields ×1.25 · Barrier +10 block',
+    'hero.rogue': 'Shadow Rogue', 'hero.rogue.d': 'Sword runs of 5+ tiles crit ×1.5 · Strike −1 MP',
+    'hero.sage': 'Grove Sage', 'hero.sage.d': 'Heals ×1.2 · +1 MP each stage · Cleanse −1 MP',
+    'hero.best': 'Best: stage {n}',
+    'hero.new': 'Not played yet',
+    'hero.nextRun': 'Your run in progress goes on as the {name}',
+    'combo.chip': 'Combo {n}/{max}',
+    'fever.chip': 'Fever {n}',
+    'fever.start': 'Combo fever! ×{x} damage for {n} turns',
+    'fever.end': 'Fever over · three long strokes again',
+    'float.crit': 'CRIT!',
+    'float.fever': 'FEVER',
+    'float.blocked': 'Blocked',
     'result.share': 'Mint Dungeon — stage {stage} · {score} pts. {url}',
     'result.shareWin': 'Cleared Mint Dungeon — {score} pts. {url}',
 

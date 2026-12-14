@@ -1,4 +1,4 @@
-/* Mint Dungeon — chiptune sound effects (v1.9.0)
+/* Mint Dungeon — chiptune sound effects (v2.0.0)
    ---------------------------------------------------------------------------
    Every sound is made on the spot with Web Audio: pulse waves (12.5%, 25%,
    50% duty, the classic 8-bit timbres), a triangle bass and a noise channel.
@@ -223,7 +223,54 @@
       s.seq('p12', [98, 103], 0.05, 0.07, 0.03, 0.26);
       s.note({ w: 'tri', n: 55, d: 0.35, v: 0.09 });
     },
-    tap: function (s) { s.note({ w: 'p12', n: 88, d: 0.03, v: 0.025 }); }
+    tap: function (s) { s.note({ w: 'p12', n: 88, d: 0.03, v: 0.025 }); },
+
+    /* ---- v2.0.0 ---- */
+    /* hero picked: a short chord, a different root per hero */
+    pick: function (s, i) {
+      var r = [67, 63, 70][clamp(i | 0, 0, 2)];
+      s.seq('p25', [r, r + 4, r + 7, r + 12], 0.04, 0.09, 0.045);
+    },
+    /* a rogue crit: a bright ring over a heavy thud */
+    crit: function (s) {
+      s.note({ w: 'p12', n: 96, d: 0.18, v: 0.05, slide: 2 });
+      s.note({ w: 'sq', n: 84, d: 0.12, v: 0.04, at: 0.03 });
+      s.note({ w: 'noise', f: 4200, d: 0.08, v: 0.05, hp: 3500 });
+      s.note({ w: 'tri', n: 43, d: 0.2, v: 0.12, slide: -8 });
+    },
+    /* the combo builds: one step up per strong turn */
+    combo: function (s, k) {
+      k = clamp(k | 0 || 1, 1, 3);
+      s.seq('p12', [79 + k * 5, 84 + k * 5], 0.05, 0.07, 0.04);
+    },
+    /* combo fever starts: a rising fanfare with a drum roll */
+    fever: function (s) {
+      s.seq('p25', [72, 76, 79, 84, 88, 91, 96], 0.045, 0.1, 0.05);
+      s.seq('sq', [60, 64, 67, 72], 0.09, 0.14, 0.035, 0.02);
+      for (var i = 0; i < 6; i++) s.note({ w: 'noise', f: 1800, d: 0.05, v: 0.03, lp: 3500, at: i * 0.05 });
+      s.note({ w: 'tri', n: 48, d: 0.4, v: 0.1, at: 0.3 });
+    },
+    /* a big hit is announced for the next turn */
+    warn: function (s) { s.seq('sq', [57, 63, 57, 63], 0.07, 0.06, 0.035); },
+    /* enemy turn: wind-up, then the attack itself */
+    windup: function (s, big) { s.note({ w: 'p12', n: big ? 50 : 55, d: 0.14, v: 0.035, slide: 7 }); },
+    charge: function (s, big) {
+      s.note({ w: 'noise', f: 500, d: 0.18, v: big ? 0.09 : 0.06, lp: 1200, slide: 6 });
+      s.note({ w: 'tri', n: big ? 36 : 40, d: 0.16, v: 0.1, slide: -6, at: 0.1 });
+    },
+    slash: function (s, big) {
+      s.note({ w: 'noise', f: 5000, d: 0.12, v: big ? 0.08 : 0.055, hp: 2500, slide: -12 });
+      s.note({ w: 'p12', n: big ? 86 : 91, d: 0.08, v: 0.03, slide: -12, at: 0.02 });
+    },
+    shot: function (s, big) {
+      s.note({ w: 'p25', n: big ? 79 : 84, d: 0.2, v: 0.04, slide: -14 });
+      s.note({ w: 'noise', f: 2200, d: 0.1, v: 0.035, lp: 3000, at: 0.16 });
+    },
+    /* low HP: a soft double heartbeat */
+    heart: function (s) {
+      s.note({ w: 'tri', n: 38, d: 0.12, v: 0.12, slide: -4 });
+      s.note({ w: 'tri', n: 36, d: 0.14, v: 0.09, slide: -4, at: 0.18 });
+    }
   };
   var NAMES = Object.keys(SOUNDS);
 
@@ -246,6 +293,15 @@
       bass: [40, 40, 52, 40, 40, 52, 40, 52, 40, 40, 52, 40, 43, 43, 45, 46,
              40, 40, 52, 40, 40, 52, 40, 52, 38, 38, 50, 38, 39, 39, 51, 39],
       drum: 'k.hsk.hsk.hsk.hhk.hsk.hsk.hsksss'
+    },
+    /* v2.0.0: combo fever — faster, major, four-on-the-floor */
+    fever: {
+      bpm: 156,
+      lead: [76, 79, 84, 79, 76, 79, 84, 88, 86, 84, 81, 84, 86, null, 88, null,
+             76, 79, 84, 79, 76, 79, 84, 91, 88, 86, 84, 86, 84, null, null, null],
+      bass: [48, 60, 48, 60, 48, 60, 48, 60, 45, 57, 45, 57, 43, 55, 43, 55,
+             48, 60, 48, 60, 48, 60, 48, 60, 41, 53, 43, 55, 48, 60, 48, null],
+      drum: 'khskkhskkhskkhsskhskkhskkhskkhss'
     }
   };
   var STEPS = 32, AHEAD = 0.3, TICK_MS = 90;
@@ -310,5 +366,5 @@
     };
   }
 
-  return { VERSION: '1.9.0', NAMES: NAMES, SONGS: SONGS, MAX_VOICES: MAX_VOICES, BGM_VOICES: BGM_VOICES, create: create, hz: hz, pulseCoeffs: pulseCoeffs };
+  return { VERSION: '2.0.0', NAMES: NAMES, SONGS: SONGS, MAX_VOICES: MAX_VOICES, BGM_VOICES: BGM_VOICES, create: create, hz: hz, pulseCoeffs: pulseCoeffs };
 });

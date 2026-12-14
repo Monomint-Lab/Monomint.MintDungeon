@@ -1,4 +1,4 @@
-/* Mint Dungeon — core rules (v1.9.0)
+/* Mint Dungeon — core rules (v2.0.0)
    ---------------------------------------------------------------------------
    Pure game logic: no DOM, no timers, no storage. The page (game.js) and the
    Node tests (tests/core.test.js) both run this same file, so what the tests
@@ -18,7 +18,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '1.9.0';
+  var VERSION = '2.0.0';
   var W = 6, H = 6, N = W * H;
   var SYMBOLS = ['s', 'b', 'h', 'm', 'c'];
   var LAST_STAGE = 20;       // Phase 2b: stages 11-20 (v1.0-1.1 ended at 10)
@@ -77,6 +77,19 @@
     cleanse: ['bloom', 'thrift', 'unlock']    // heal 35% → 45% · −1 MP · also clears board locks
   };
   var TREE_COST = [60, 120, 200];
+
+  /* v2.0.0: three heroes. A run without one (older saves, tests, the sim's
+     default) plays by the v1.x rules unchanged. */
+  var HERO_IDS = ['knight', 'rogue', 'sage'];
+  var HEROES = {
+    knight: { hp: 10, def: 1.25, wall: 10 },             // more HP, shields ×1.25, barrier skill +10 block
+    rogue:  { crit: 1.5, critAt: 5, cost: { strike: -1 } },         // a sword run of 5+ is a ×1.5 crit, strike −1 MP
+    sage:   { heal: 1.2, mp: 1, cost: { cleanse: -1 } }             // heals ×1.2, +1 MP each stage, cleanse −1 MP
+  };
+  function heroOf(run) { return run && HEROES[run.hero] ? HEROES[run.hero] : null; }
+  /* v2.0.0: combo fever. FEVER_AT strong turns in a row (a stroke of 5+ tiles
+     or any chain) start FEVER_TURNS turns of ×FEVER_DMG stroke damage. */
+  var FEVER_AT = 3, FEVER_TURNS = 2, FEVER_DMG = 1.5, STRONG_STROKE = 5;
   function treeCost(tier) { return tier >= 0 && tier < TREE_COST.length ? TREE_COST[tier] : Infinity; }
   function treeLv(run, id) { return Math.max(0, Math.min(3, (run && run.tree && run.tree[id]) | 0)); }
 
@@ -345,18 +358,22 @@
      bonus). Damage/block/heal use floor(base × n × m(n) × g); mana and coins
      are +1 a tile (halved in a chain). */
   function effectOf(segments, stats, chain) {
-    var out = { dmg: 0, block: 0, heal: 0, mp: 0, coins: 0 };
+    var out = { dmg: 0, block: 0, heal: 0, mp: 0, coins: 0, crit: 0 };
+    var hero = heroOf(stats) || {};
+    var fever = stats && stats.fever > 0 ? FEVER_DMG : 1;   // v2.0.0
     var g = chain ? 1 : groupMult(segments.length);
     var half = hasRelic(stats, 'echo') ? 0.75 : 0.5;     // relic: chains at 75%
     for (var i = 0; i < segments.length; i++) {
       var s = segments[i], n = s.cells.length;
       var m = chain ? half : lengthMult(n);
       if (s.sym === 's') {
-        out.dmg += Math.floor(stats.atk * n * m * g);
+        var crit = !chain && hero.crit && n >= hero.critAt ? hero.crit : 1;   // v2.0.0 rogue
+        if (crit > 1) out.crit++;
+        out.dmg += Math.floor(stats.atk * n * m * g * crit * fever);
         if (!chain && n >= 5 && hasRelic(stats, 'edge')) out.dmg += 5;   // relic: 5+ swords +5
       }
-      else if (s.sym === 'b') out.block += Math.floor(stats.def * n * m * g);
-      else if (s.sym === 'h') out.heal += Math.floor(stats.heal * n * m * g);
+      else if (s.sym === 'b') out.block += Math.floor(stats.def * n * m * g * (hero.def || 1));
+      else if (s.sym === 'h') out.heal += Math.floor(stats.heal * n * m * g * (hero.heal || 1));
       else if (s.sym === 'm') out.mp += chain ? Math.floor(n * half) : n;
       else if (s.sym === 'c') out.coins += (chain ? Math.floor(n * half) : n) * (hasRelic(stats, 'purse') ? 2 : 1);
     }
@@ -511,7 +528,8 @@
     if (!sk) return Infinity;
     var mp = sk.mp - (hasRelic(run, 'focus') ? 1 : 0)                  // relic: skills −1 MP
       - (treeLv(run, id) >= 2 ? 1 : 0)                                  // v1.6.0 tree tier 2
-      + (run && run.rule === 'surge' ? 1 : 0);                           // v1.6.0 daily rule
+      + (run && run.rule === 'surge' ? 1 : 0)                            // v1.6.0 daily rule
+      + (((heroOf(run) || {}).cost || {})[id] || 0);                                  // v2.0.0 hero signature
     return Math.max(1, mp);
   }
 
@@ -540,8 +558,10 @@
       mpNext: 0, skillUsed: false, relics: [], relicOffers: null,
       bossKills: 0, cleared: 0, turns: 0, stageTurns: 0,
       offers: null, result: null,
-      tree: {}, rule: ''
+      tree: {}, rule: '',
+      hero: HEROES[opts.hero] ? opts.hero : '', combo: 0, fever: 0   // v2.0.0
     };
+    if (heroOf(run) && heroOf(run).hp) { run.maxHp += heroOf(run).hp; run.hp = run.maxHp; }
     if (!daily && opts.tree) Object.keys(TREE).forEach(function (id) {
       var lv = Math.max(0, Math.min(3, opts.tree[id] | 0));
       if (lv) run.tree[id] = lv;
@@ -573,6 +593,9 @@
     if (run.v === 3) {   // v1.6.0 fields, same save version
       if (!run.tree || typeof run.tree !== 'object') run.tree = {};
       if (typeof run.rule !== 'string') run.rule = '';
+      if (!HEROES[run.hero]) run.hero = '';                                  // v2.0.0
+      run.combo = Math.max(0, Math.min(FEVER_AT - 1, run.combo | 0));
+      run.fever = Math.max(0, Math.min(FEVER_TURNS, run.fever | 0));
     }
     return run.v === 3 ? run : null;
   }
@@ -588,7 +611,7 @@
     }
     run.block = 0;
     run.coins = 0;
-    run.mp = Math.min(MP_MAX, run.mp + run.mpNext + (isBoss(stage) && hasRelic(run, 'herald') ? 5 : 0));
+    run.mp = Math.min(MP_MAX, run.mp + run.mpNext + (isBoss(stage) && hasRelic(run, 'herald') ? 5 : 0) + ((heroOf(run) || {}).mp || 0));
     run.mpNext = 0;
     run.skillUsed = false;
     run.stageTurns = 0;
@@ -628,6 +651,7 @@
     run.mp = Math.min(MP_MAX, run.mp + gain.mp);
     run.coins += gain.coins;
     log.dmg += dealt; log.block += gain.block; log.heal += run.hp - before;
+    log.crit += gain.crit || 0;
     log.mp += gain.mp; log.coins += gain.coins;
   }
 
@@ -652,7 +676,7 @@
   function emptyLog() {
     return { dmg: 0, block: 0, heal: 0, mp: 0, coins: 0, chains: 0, removed: [], chainCells: [],
              locked: [], phase: 0, reshuffled: 0, reflect: 0, enemy: null, cleared: false, dead: false,
-             phase2: false, eggs: [], stroke: 0 };
+             phase2: false, eggs: [], stroke: 0, crit: 0, fever: false, feverStart: false, feverEnd: false, combo: 0 };
   }
 
   /* Thornback: a stroke or strike it survives sends back 20% of the damage
@@ -696,6 +720,7 @@
     }
     /* Lines left after the 3rd chain stay on the board — the next stroke
        can use them. */
+    feverStep(run, log, path.length >= STRONG_STROKE || log.chains > 0);
 
     run.turns++; run.stageTurns++;
     crownCheck(run, rng, log);
@@ -712,6 +737,20 @@
     run.rng = rng.s;
     run.skillUsed = false;
     return { ok: true, log: log };
+  }
+
+  /* v2.0.0: after a stroke, a fever turn is spent, or a strong turn builds
+     the combo (a weak one resets it). Skills never touch it. */
+  function feverStep(run, log, strong) {
+    if (run.fever > 0) {
+      log.fever = true;
+      run.fever--;
+      if (!run.fever) log.feverEnd = true;
+    } else if (strong) {
+      run.combo = (run.combo | 0) + 1;
+      if (run.combo >= FEVER_AT) { run.combo = 0; run.fever = FEVER_TURNS; log.feverStart = true; }
+    } else run.combo = 0;
+    log.combo = run.combo;
   }
 
   /* v1.5.0: copy a boss phase change into the turn log (once) */
@@ -856,7 +895,7 @@
     var tl = treeLv(run, id), before = run.hp;
     if (id === 'strike') log.dmg = hitEnemy(run, Math.floor(run.atk * (tl >= 1 ? 7 : 6)), tl >= 3);
     else if (id === 'barrier') {
-      log.block = 25 + run.def * 2 + (tl >= 1 ? 10 : 0); run.block += log.block;
+      log.block = 25 + run.def * 2 + (tl >= 1 ? 10 : 0) + ((heroOf(run) || {}).wall || 0); run.block += log.block;
       if (tl >= 3) { run.hp = Math.min(run.maxHp, run.hp + Math.floor(run.maxHp * 0.1)); log.heal = run.hp - before; }
     } else if (id === 'cleanse') {
       run.hp = Math.min(run.maxHp, run.hp + Math.floor(run.maxHp * (tl >= 1 ? 0.45 : 0.35)));
@@ -888,7 +927,7 @@
   function endRun(run, won) {
     run.phase = 'over';
     run.result = { won: won, stage: run.stage, score: score(run), cleared: run.cleared,
-                   earned: run.earned || 0, mode: run.mode || 'normal', diff: diffOf(run) };
+                   earned: run.earned || 0, mode: run.mode || 'normal', diff: diffOf(run), hero: run.hero || '' };
   }
 
   /* Preview of a stroke while the finger is still down. */
@@ -1014,6 +1053,8 @@
     DIFFS: DIFFS, DIFF: DIFF,
     META: META, META_MAX: META_MAX, metaCost: metaCost, metaBonus: metaBonus,
     TREE: TREE, TREE_COST: TREE_COST, treeCost: treeCost, treeLv: treeLv,
+    HERO_IDS: HERO_IDS, HEROES: HEROES, heroOf: heroOf, feverStep: feverStep,
+    FEVER_AT: FEVER_AT, FEVER_TURNS: FEVER_TURNS, FEVER_DMG: FEVER_DMG, STRONG_STROKE: STRONG_STROKE,
     DAILY_RULES: DAILY_RULES, dailyRule: dailyRule,
     RELICS: RELICS, RELIC_STAGES: RELIC_STAGES, hasRelic: hasRelic, pickRelic: pickRelic,
     skillCost: skillCost, dailySeed: dailySeed, upgradeRun: upgradeRun,
