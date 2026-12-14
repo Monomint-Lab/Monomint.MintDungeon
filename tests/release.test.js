@@ -31,3 +31,19 @@ test('the package has every local file the pages load', async () => {
   const a = b.makeZip(entries), z = b.makeZip(b.buildEntries());
   assert.ok(a.equals(z), 'same input, same zip');
 });
+
+/* v2.0.1: sitemap.xml at the site root lists the two pages by their canonical URLs */
+test('sitemap.xml lists the canonical URL of every page', () => {
+  const xml = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
+  assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
+  assert.match(xml, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+  const canon = ['index.html', 'guide.html'].map(f => {
+    const m = fs.readFileSync(path.join(ROOT, f), 'utf8').match(/<link rel="canonical" href="([^"]+)">/);
+    assert.ok(m, f + ' has a canonical link');
+    return m[1];
+  });
+  assert.deepEqual(locs.slice().sort(), canon.slice().sort());
+  assert.equal((xml.match(/<url>/g) || []).length, (xml.match(/<\/url>/g) || []).length);
+  for (const d of xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)) assert.match(d[1], /^\d{4}-\d{2}-\d{2}$/);
+});

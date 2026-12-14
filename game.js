@@ -1,4 +1,4 @@
-/* 민트 던전 — UI, input, sound, save. v2.0.0
+/* 민트 던전 — UI, input, sound, save. v2.0.1
    Rules live in core.js (window.MDCore); this file only shows them.
    Storage: localStorage only (monomint.dungeon.v1). No server, no login. */
 (function () {
@@ -112,7 +112,11 @@
       if (!A) return null;
       try { actx = new A(); } catch (e) { return null; }
     }
-    if (actx.state === 'suspended') actx.resume();
+    /* v2.0.1: iOS can also report 'interrupted' (a call, another app);
+       resume from any state but closed, and never leave a rejected promise */
+    if (actx.state !== 'running' && actx.state !== 'closed') {
+      try { var p = actx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* stays silent */ }
+    }
     return actx;
   }
   /* v1.5.0: the chiptune engine in sfx.js (window.MDSfx) makes every sound.
@@ -141,8 +145,16 @@
   };
   /* v2.0.0: iOS keeps Web Audio locked until a sound starts inside a touch.
      The first touch or key anywhere makes the context and plays one silent
-     sample; music starts after that. If it fails the game stays silent. */
-  var unlocked = false;
+     sample; music starts after that. If it fails the game stays silent.
+     v2.0.1: mobile browsers count only touchend/pointerup/click (not
+     pointerdown) as the gesture that may start audio, so listen to all of
+     them and stay armed until the context really runs. Coming back to the
+     tab with a suspended context arms it again. */
+  var unlocked = false, UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+  function armUnlock() {
+    unlocked = false;
+    UNLOCK_EVENTS.forEach(function (e) { document.addEventListener(e, unlockAudio, true); });
+  }
   function unlockAudio() {
     if (unlocked || !save.sound) return;
     var a = audio();
@@ -151,10 +163,17 @@
       var b = a.createBuffer(1, 1, 22050), src = a.createBufferSource();
       src.buffer = b; src.connect(a.destination); src.start(0);
     } catch (e) { /* older engines */ }
-    unlocked = true;
-    document.removeEventListener('pointerdown', unlockAudio, true);
-    document.removeEventListener('keydown', unlockAudio, true);
-    music();
+    function done() {
+      if (unlocked || a.state !== 'running') return;
+      unlocked = true;
+      UNLOCK_EVENTS.forEach(function (e) { document.removeEventListener(e, unlockAudio, true); });
+      music();
+    }
+    if (a.state === 'running') done();
+    else if (a.resume) { try { var p = a.resume(); if (p && p.then) p.then(done, function () {}); } catch (e) { /* next gesture */ } }
+  }
+  function audioBack() {
+    if (!document.hidden && actx && actx.state !== 'running' && actx.state !== 'closed') armUnlock();
   }
 
   /* ---------- v2.0.0: heroes (original inline SVG) ---------- */
@@ -533,6 +552,10 @@
     /* v2.0.0: hero, low-HP pulse, combo and fever */
     var ava = run.hero || 'knight';
     if (el.heroAva.getAttribute('data-hero') !== ava) { el.heroAva.innerHTML = heroArt(ava); el.heroAva.setAttribute('data-hero', ava); }
+    /* v2.0.1: the rogue's next sword stroke is a crit — a gold ring on the hero */
+    var ready = C.bladeReady(run);
+    el.heroAva.classList.toggle('is-ready', ready);
+    if (ready) el.heroAva.setAttribute('title', t('hero.ready')); else el.heroAva.removeAttribute('title');
     el.battleScreen.classList.toggle('is-low', run.hp > 0 && run.hp <= run.maxHp * 0.3);
     el.boardWrap.classList.toggle('is-fever', run.fever > 0);
     el.comboChip.classList.toggle('is-fever', run.fever > 0);
@@ -765,7 +788,7 @@
   function restart(node, cls) { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
   function hitFx(tier) {
     if (!tier) return;
-    el.enemy.classList.remove('is-hit', 'is-hit2', 'is-hit3');
+    el.enemy.classList.remove('is-hit', 'is-hit2', 'is-hit3', 'is-windup', 'is-lunge');   // v2.0.1: an attack pose must not hide the hit
     void el.enemy.offsetWidth;
     el.enemy.classList.add(tier >= 3 ? 'is-hit3' : tier === 2 ? 'is-hit2' : 'is-hit');
     buzz(tier >= 3 ? [22, 30, 45] : tier === 2 ? 22 : 10);
@@ -794,7 +817,7 @@
   }
   /* v2.0.0: the enemy's turn on screen — wind-up, then a charge, a slash or a
      shot, then the hit lands. Transform/opacity only; at most 360 ms. */
-  var shotTimer = 0;
+  var shotTimer = 0, lungeTimer = 0;
   function attackFx(ev) {
     var style = attackStyle(run.enemy ? run.enemy.id : ''), big = ev.kind !== 'hit' && ev.kind !== 'fizzle';
     if (reduceMotion) return wait(0);
@@ -804,7 +827,11 @@
     return wait(150).then(function () {
       el.enemy.classList.remove('is-windup');
       snd(style, big ? 1 : 0);
-      if (style === 'charge') restart(el.enemy, 'is-lunge');
+      if (style === 'charge') {
+        restart(el.enemy, 'is-lunge');
+        clearTimeout(lungeTimer);
+        lungeTimer = setTimeout(function () { el.enemy.classList.remove('is-lunge'); }, 320);   // v2.0.1
+      }
       else if (style === 'slash') { el.slashFx.classList.toggle('is-big', big); restart(el.slashFx, 'is-on'); }
       else {
         var a = el.enemyArt.getBoundingClientRect(), b = el.heroAva.getBoundingClientRect(), o = el.battleScreen.getBoundingClientRect();
@@ -1626,8 +1653,7 @@
       var i = C.HERO_IDS.indexOf(save.hero);
       setHero(C.HERO_IDS[(i + step + C.HERO_IDS.length) % C.HERO_IDS.length], true);
     });
-    document.addEventListener('pointerdown', unlockAudio, true);
-    document.addEventListener('keydown', unlockAudio, true);
+    armUnlock();
     el.diffRow.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-diff]');
       if (b) setDiff(b.getAttribute('data-diff'), false);
@@ -1721,7 +1747,7 @@
       save.hand = save.hand === 'left' ? 'right' : 'left'; persist(); paintHand();
       track('hand_pick', { hand: save.hand });
     });
-    document.addEventListener('visibilitychange', music);
+    document.addEventListener('visibilitychange', function () { audioBack(); music(); });
     window.addEventListener('resize', function () { geo = null; if (run && !el.battleScreen.hidden) paintPath(); });
 
     if (I && I.onChange) I.onChange(function () {
@@ -1906,6 +1932,7 @@
   /* test hook for tools/qa.mjs and tools/smoke-dom.mjs */
   window.__md = { get run() { return run; }, get save() { return save; }, checkAch: checkAch, attackStyle: attackStyle, goals: function () { return C.nextGoals({ bank: save.bank, meta: save.meta, tree: save.tree, stats: save.stats, ach: save.ach }); },
     get song() { return chip && chip.song || ''; },
+    get audioUnlocked() { return unlocked; },   // v2.0.1 QA
     get surges() { return surges; },
     /* v1.8.1 QA: draw a stroke tile by tile without a finger */
     draw: function (p) { path = []; for (var k = 0; k < p.length; k++) { path.push(p[k]); paintPath(); } renderPreview(); },

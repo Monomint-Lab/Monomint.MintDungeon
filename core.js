@@ -1,4 +1,4 @@
-/* Mint Dungeon — core rules (v2.0.0)
+/* Mint Dungeon — core rules (v2.0.1)
    ---------------------------------------------------------------------------
    Pure game logic: no DOM, no timers, no storage. The page (game.js) and the
    Node tests (tests/core.test.js) both run this same file, so what the tests
@@ -18,7 +18,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '2.0.0';
+  var VERSION = '2.0.1';
   var W = 6, H = 6, N = W * H;
   var SYMBOLS = ['s', 'b', 'h', 'm', 'c'];
   var LAST_STAGE = 20;       // Phase 2b: stages 11-20 (v1.0-1.1 ended at 10)
@@ -83,10 +83,13 @@
   var HERO_IDS = ['knight', 'rogue', 'sage'];
   var HEROES = {
     knight: { hp: 10, def: 1.25, wall: 10 },             // more HP, shields ×1.25, barrier skill +10 block
-    rogue:  { crit: 1.5, critAt: 5, cost: { strike: -1 } },         // a sword run of 5+ is a ×1.5 crit, strike −1 MP
-    sage:   { heal: 1.2, mp: 1, cost: { cleanse: -1 } }             // heals ×1.2, +1 MP each stage, cleanse −1 MP
+    rogue:  { crit: 1.4, critAt: 5, every: 2, cost: { strike: -1 } },   // v2.0.1: every 2nd sword stroke (or a run of 5+) crits ×1.4, strike −1 MP
+    sage:   { heal: 1.1, mp: 1, cost: { cleanse: -1 } }             // v2.0.1: heals ×1.1 (was 1.2), +1 MP each stage, cleanse −1 MP
   };
   function heroOf(run) { return run && HEROES[run.hero] ? HEROES[run.hero] : null; }
+  /* v2.0.1: the rogue's blade — sword strokes since the last crit; the next
+     sword stroke crits once it reaches every − 1 */
+  function bladeReady(run) { var h = heroOf(run); return !!(h && h.every && (run.blade | 0) >= h.every - 1); }
   /* v2.0.0: combo fever. FEVER_AT strong turns in a row (a stroke of 5+ tiles
      or any chain) start FEVER_TURNS turns of ×FEVER_DMG stroke damage. */
   var FEVER_AT = 3, FEVER_TURNS = 2, FEVER_DMG = 1.5, STRONG_STROKE = 5;
@@ -367,7 +370,7 @@
       var s = segments[i], n = s.cells.length;
       var m = chain ? half : lengthMult(n);
       if (s.sym === 's') {
-        var crit = !chain && hero.crit && n >= hero.critAt ? hero.crit : 1;   // v2.0.0 rogue
+        var crit = !chain && hero.crit && (n >= hero.critAt || bladeReady(stats)) ? hero.crit : 1;   // v2.0.0 rogue
         if (crit > 1) out.crit++;
         out.dmg += Math.floor(stats.atk * n * m * g * crit * fever);
         if (!chain && n >= 5 && hasRelic(stats, 'edge')) out.dmg += 5;   // relic: 5+ swords +5
@@ -559,7 +562,7 @@
       bossKills: 0, cleared: 0, turns: 0, stageTurns: 0,
       offers: null, result: null,
       tree: {}, rule: '',
-      hero: HEROES[opts.hero] ? opts.hero : '', combo: 0, fever: 0   // v2.0.0
+      hero: HEROES[opts.hero] ? opts.hero : '', combo: 0, fever: 0, blade: 0   // v2.0.0 (blade v2.0.1)
     };
     if (heroOf(run) && heroOf(run).hp) { run.maxHp += heroOf(run).hp; run.hp = run.maxHp; }
     if (!daily && opts.tree) Object.keys(TREE).forEach(function (id) {
@@ -596,6 +599,7 @@
       if (!HEROES[run.hero]) run.hero = '';                                  // v2.0.0
       run.combo = Math.max(0, Math.min(FEVER_AT - 1, run.combo | 0));
       run.fever = Math.max(0, Math.min(FEVER_TURNS, run.fever | 0));
+      run.blade = Math.max(0, Math.min(2, run.blade | 0));                     // v2.0.1
     }
     return run.v === 3 ? run : null;
   }
@@ -705,6 +709,11 @@
     var first = effectOf(read.segments, run, false);
     if (run.stageTurns === 0 && hasRelic(run, 'opener')) first.dmg *= 2;   // relic: first stroke ×2
     applyGain(run, first, log);
+    var hh = heroOf(run);
+    if (hh && hh.every && read.segments.some(function (sg) { return sg.sym === 's'; })) {   // v2.0.1 rogue blade
+      run.blade = first.crit ? 0 : Math.min(hh.every - 1, (run.blade | 0) + 1);
+    }
+    log.blade = run.blade | 0;
     var removed = [];
     read.segments.forEach(function (s) { removed = removed.concat(s.cells); });
     log.removed = removed;
@@ -1053,7 +1062,7 @@
     DIFFS: DIFFS, DIFF: DIFF,
     META: META, META_MAX: META_MAX, metaCost: metaCost, metaBonus: metaBonus,
     TREE: TREE, TREE_COST: TREE_COST, treeCost: treeCost, treeLv: treeLv,
-    HERO_IDS: HERO_IDS, HEROES: HEROES, heroOf: heroOf, feverStep: feverStep,
+    HERO_IDS: HERO_IDS, HEROES: HEROES, heroOf: heroOf, bladeReady: bladeReady, feverStep: feverStep,
     FEVER_AT: FEVER_AT, FEVER_TURNS: FEVER_TURNS, FEVER_DMG: FEVER_DMG, STRONG_STROKE: STRONG_STROKE,
     DAILY_RULES: DAILY_RULES, dailyRule: dailyRule,
     RELICS: RELICS, RELIC_STAGES: RELIC_STAGES, hasRelic: hasRelic, pickRelic: pickRelic,
