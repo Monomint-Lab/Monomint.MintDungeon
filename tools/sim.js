@@ -75,6 +75,7 @@ function botTurn(run) {
   if (!best) throw new Error('no move found — board should always have one');
   const res = C.playerMove(run, best);
   if (!res.ok) throw new Error('bot move rejected: ' + res.reason);
+  strokes++; crits += res.log.crit || 0; if (res.log.feverStart) fevers++;   // v2.0.1: hero feel
 }
 
 function shop(run) {
@@ -97,6 +98,7 @@ const LAST = MODE === 'daily' ? C.DAILY_LAST : C.LAST_STAGE;
 const reached = Array(LAST + 2).fill(0);
 let earnedTotal = 0;
 let wins = 0, turnsTotal = 0, scoreTotal = 0;
+let strokes = 0, crits = 0, fevers = 0;
 const turnsToStage3 = [], turnsToStage5 = [];
 for (let k = 0; k < RUNS; k++) {
   const run = C.newRun(BASE + k * 7919, { meta: META, mode: MODE, diff: DIFF, bosses: BOSSES, rule: RULE, day: 'sim', tree: TREE, hero: HERO });
@@ -126,3 +128,4 @@ console.log(`avg turns/run: ${(turnsTotal / RUNS).toFixed(1)} (~${(turnsTotal / 
 console.log(`median turns to reach stage 3: ${median(turnsToStage3)}, stage 5: ${median(turnsToStage5)}`);
 console.log(`avg score: ${(scoreTotal / RUNS).toFixed(0)}`);
 console.log(`avg gold banked per run: ${(earnedTotal / RUNS).toFixed(0)}`);
+console.log(`per run: ${(crits / RUNS).toFixed(1)} crits, ${(fevers / RUNS).toFixed(1)} fevers · crit on ${(100 * crits / Math.max(1, strokes)).toFixed(1)}% of strokes`);

@@ -173,7 +173,7 @@ for (const lang of ['ko', 'en']) {
   if (w.__md.save.hero !== 'rogue') fail('clicking the rogue should pick it: ' + w.__md.save.hero);
   if (JSON.parse(w.localStorage.getItem('monomint.dungeon.v1')).hero !== 'rogue') fail('hero pick not saved');
   const hl = d.getElementById('heroLine').textContent;
-  if (!hl || /[{}]|undefined|NaN/.test(hl) || !/1\.5/.test(hl)) fail('rogue line should mention ×1.5: ' + hl);
+  if (!hl || /[{}]|undefined|NaN/.test(hl) || !/1\.4/.test(hl)) fail('rogue line should mention ×1.4: ' + hl);
   heroRow.querySelector('[data-hero="rogue"]').focus();
   key(w, heroRow, 'ArrowRight');
   if (w.__md.save.hero !== 'sage') fail('ArrowRight should pick the sage: ' + w.__md.save.hero);
@@ -190,6 +190,11 @@ for (const lang of ['ko', 'en']) {
   await settle(w, 10);
   const cc = d.getElementById('comboChip');
   if (!cc.classList.contains('is-on') || !/2/.test(cc.textContent) || /[{}]|undefined/.test(cc.textContent)) fail('combo chip should show 2: ' + cc.textContent);
+  // v2.0.1: the rogue's ready blade shows a ring on the hero
+  hrun.blade = 1; w.MonoMintI18n.setLang(lang); await settle(w, 10);
+  if (!d.getElementById('heroAva').classList.contains('is-ready')) fail('a ready blade should ring the rogue');
+  hrun.blade = 0; w.MonoMintI18n.setLang(lang); await settle(w, 10);
+  if (d.getElementById('heroAva').classList.contains('is-ready')) fail('an empty blade should drop the ring');
   hrun.fever = 2;
   hrun.enemy.atk = 30;
   w.__md.commit(w.MDCore.hintPath(hrun));
@@ -655,6 +660,40 @@ function fakeAudio(w) {
       createGain: node, createDynamicsCompressor: node, createBiquadFilter: node, createOscillator: node, createBufferSource: node,
       createPeriodicWave: () => ({}), createBuffer: (c, n) => { const d = new Float32Array(n); return { length: n, getChannelData: () => d }; } };
   };
+}
+/* v2.0.1: a phone-like AudioContext that starts suspended and only runs when
+   resume() is called inside touchend/click (pointerdown is not enough) */
+function lockedAudio(w) {
+  fakeAudio(w);
+  const Base = w.AudioContext;
+  w.__gesture = false;
+  w.AudioContext = function () {
+    const ctx = Base();
+    ctx.state = 'suspended';
+    ctx.resume = () => { if (w.__gesture) ctx.state = 'running'; return Promise.resolve(); };
+    w.__ctx = ctx;
+    return ctx;
+  };
+}
+{
+  console.log('v2.0.1 first-touch audio unlock');
+  const { d, w, errors } = await open('index.html', 'ko', { v: 3, run: null, best: null, sound: true, bank: 0, tut: true }, '', lockedAudio);
+  const fire = (type, gesture) => { w.__gesture = gesture; d.body.dispatchEvent(new w.Event(type, { bubbles: true })); w.__gesture = false; };
+  fire('pointerdown', false);
+  await settle(w, 10);
+  if (w.__md.audioUnlocked) fail('pointerdown alone must not count as unlocked');
+  fire('touchend', true);
+  await settle(w, 10);
+  if (!w.__md.audioUnlocked || w.__ctx.state !== 'running') fail('touchend should unlock the audio');
+  // iOS interruption: back to the tab with a stopped context arms it again
+  w.__ctx.state = 'interrupted';
+  Object.defineProperty(d, 'hidden', { configurable: true, get: () => false });
+  d.dispatchEvent(new w.Event('visibilitychange'));
+  if (w.__md.audioUnlocked) fail('an interrupted context should re-arm the unlock');
+  fire('click', true);
+  await settle(w, 10);
+  if (!w.__md.audioUnlocked) fail('the next tap should unlock it again');
+  errors.forEach(e => fail('script error: ' + e));
 }
 for (const lang of ['ko', 'en']) {
   console.log('v1.8.0 music, cancel gesture, hand layout ' + lang);

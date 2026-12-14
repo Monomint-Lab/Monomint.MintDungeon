@@ -1,4 +1,4 @@
-/* Mint Dungeon — KO/EN dictionary (v2.0.0). Loaded BEFORE assets/i18n.js. */
+/* Mint Dungeon — KO/EN dictionary (v2.0.1). Loaded BEFORE assets/i18n.js. */
 window.MM_I18N = {
   ko: {
     'doc.title': '민트 던전 — 한 붓 퍼즐 던전 RPG · MonoMint',
@@ -257,8 +257,8 @@ window.MM_I18N = {
     'goal.open': '금고 열기',
     'hero.label': '출정할 캐릭터',
     'hero.knight': '민트 기사', 'hero.knight.d': '최대 HP +10 · 방패 효과 ×1.25 · 방벽 방어 +10',
-    'hero.rogue': '그림자 도적', 'hero.rogue.d': '검 5칸 이상 한 줄은 치명타 ×1.5 · 강타 MP −1',
-    'hero.sage': '숲 현자', 'hero.sage.d': '회복 효과 ×1.2 · 스테이지마다 MP +1 · 정화 MP −1',
+    'hero.rogue': '그림자 도적', 'hero.rogue.d': '검 붓 2번마다(5칸 한 줄은 바로) 치명타 ×1.4 · 강타 MP −1', 'hero.ready': '다음 검 붓 치명타',
+    'hero.sage': '숲 현자', 'hero.sage.d': '회복 효과 ×1.1 · 스테이지마다 MP +1 · 정화 MP −1',
     'hero.best': '최고 {n}층',
     'hero.new': '첫 출정',
     'hero.nextRun': '진행 중인 모험은 {name}로 이어가요',
@@ -651,8 +651,8 @@ window.MM_I18N = {
     'goal.open': 'Open the vault',
     'hero.label': 'Choose your hero',
     'hero.knight': 'Mint Knight', 'hero.knight.d': 'Max HP +10 · Shields ×1.25 · Barrier +10 block',
-    'hero.rogue': 'Shadow Rogue', 'hero.rogue.d': 'Sword runs of 5+ tiles crit ×1.5 · Strike −1 MP',
-    'hero.sage': 'Grove Sage', 'hero.sage.d': 'Heals ×1.2 · +1 MP each stage · Cleanse −1 MP',
+    'hero.rogue': 'Shadow Rogue', 'hero.rogue.d': 'Every 2nd sword stroke (or a run of 5+) crits ×1.4 · Strike −1 MP', 'hero.ready': 'Next sword stroke crits',
+    'hero.sage': 'Grove Sage', 'hero.sage.d': 'Heals ×1.1 · +1 MP each stage · Cleanse −1 MP',
     'hero.best': 'Best: stage {n}',
     'hero.new': 'Not played yet',
     'hero.nextRun': 'Your run in progress goes on as the {name}',

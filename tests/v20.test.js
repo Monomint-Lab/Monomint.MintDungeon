@@ -11,7 +11,7 @@ test('heroes: three ids, each with its own numbers', () => {
   assert.deepEqual(C.HERO_IDS, ['knight', 'rogue', 'sage']);
   assert.equal(C.heroOf({ hero: 'nobody' }), null);
   assert.equal(C.heroOf(null), null);
-  assert.equal(C.heroOf({ hero: 'rogue' }).crit, 1.5);
+  assert.equal(C.heroOf({ hero: 'rogue' }).crit, 1.4);   // v2.0.1: was 1.5
 });
 
 test('a run with no hero keeps the v1.x rules', () => {
@@ -33,18 +33,18 @@ test('knight: +10 HP, shields ×1.25, barrier +10', () => {
   assert.equal(lk.log.block - ln.log.block, 10);
 });
 
-test('rogue: a sword run of 5+ crits ×1.5 (not in chains), strike costs 1 less', () => {
+test('rogue: a sword run of 5+ crits ×1.4 (not in chains), strike costs 1 less', () => {
   const r = { ...base, hero: 'rogue' };
   const four = C.effectOf([seg('s', 4)], r), five = C.effectOf([seg('s', 5)], r);
   assert.equal(four.crit, 0); assert.equal(four.dmg, Math.floor(4 * 4 * 1.15));
-  assert.equal(five.crit, 1); assert.equal(five.dmg, Math.floor(4 * 5 * 1.3 * 1.5));
+  assert.equal(five.crit, 1); assert.equal(five.dmg, Math.floor(4 * 5 * 1.3 * 1.4));
   assert.equal(C.effectOf([seg('s', 6)], r, true).crit, 0, 'chains never crit');
   assert.equal(C.skillCost(C.newRun(3, { hero: 'rogue' }), 'strike'), 5);
 });
 
-test('sage: heals ×1.2, +1 MP each stage, cleanse costs 1 less', () => {
+test('sage: heals ×1.1, +1 MP each stage, cleanse costs 1 less', () => {
   const s = { ...base, hero: 'sage' };
-  assert.equal(C.effectOf([seg('h', 4)], s).heal, Math.floor(3 * 4 * 1.15 * 1.2));
+  assert.equal(C.effectOf([seg('h', 4)], s).heal, Math.floor(3 * 4 * 1.15 * 1.1));
   const r = C.newRun(5, { hero: 'sage' }), n = C.newRun(5);
   assert.equal(r.mp - n.mp, 1);
   assert.equal(C.skillCost(r, 'cleanse'), 7);
