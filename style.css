@@ -177,6 +177,13 @@ button { font: inherit; }
 .trail polyline#trailLine { filter: drop-shadow(0 0 4px rgba(56, 242, 199, .55)); }
 .trail.is-dead polyline { stroke: rgba(255, 255, 255, .45); }
 .trail.is-dead polyline#trailLine { filter: none; }
+.trail.is-t2 polyline#trailLine { stroke-width: 13; filter: drop-shadow(0 0 7px rgba(56, 242, 199, .8)); }
+.trail.is-t3 polyline#trailLine { stroke: #ffe27a; stroke-width: 15; filter: drop-shadow(0 0 9px rgba(255, 226, 122, .85)); }
+.trail.is-surge polyline#trailLine { animation: surge .28s ease-out; }
+@keyframes surge { 0% { stroke-width: 22; opacity: .7; } 100% { opacity: 1; } }
+.preview .pv-len { color: var(--soft); }
+.preview .pv-len.pv-t2 { color: var(--c-s); }
+.preview .pv-len.pv-t3 { color: #ffe27a; }
 .trail .hint-line { stroke: rgba(56, 242, 199, .55); stroke-width: 6; stroke-dasharray: 2 14; animation: dash .9s linear infinite; }
 
 .floats { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }

@@ -638,6 +638,20 @@ for (const lang of ['ko', 'en']) {
   if (board.classList.contains('is-cancel')) fail('back on the board should drop the cancel state');
   ptr('pointerup', 123, 23); await settle(w, 40);
   if (r.turns !== 1) fail('stroke after coming back should play');
+  // v1.8.1 stroke power: 5 tiles thicken the trail, 8 turn it gold, each step pulses once
+  for (let i = 0; i < 36; i++) { r.board[i] = 's'; r.locks[i] = 0; }
+  const trail = $('trail'), s0 = w.__md.surges;
+  w.__md.draw([0, 1, 2, 3]);
+  if (trail.classList.contains('is-t2') || w.__md.surges !== s0) fail('4 tiles should not step up the trail');
+  if (!$('preview').textContent.includes('1.15')) fail('preview should show the 4-tile length bonus: ' + $('preview').textContent);
+  w.__md.draw([0, 1, 2, 3, 4]);
+  if (!trail.classList.contains('is-t2') || !trail.classList.contains('is-surge') || w.__md.surges !== s0 + 1) fail('5 tiles should thicken the trail with one pulse');
+  if (!$('preview').textContent.includes(w.MM_I18N[lang]['preview.mult'].replace('{n}', '1.30'))) fail('preview should show ×1.30: ' + $('preview').textContent);
+  w.__md.draw([0, 1, 2, 3, 4, 5, 11, 10]);
+  if (!trail.classList.contains('is-t3') || trail.classList.contains('is-t2') || w.__md.surges !== s0 + 3) fail('drawing 8 tiles should pulse at 5 and again at 8, ending gold');
+  if (!$('preview').textContent.includes(w.MM_I18N[lang]['preview.multMax'].replace('{n}', '1.75'))) fail('preview should show the ×1.75 cap: ' + $('preview').textContent);
+  w.__md.clear();
+  if (trail.classList.contains('is-t3') || trail.classList.contains('is-surge')) fail('clearing the stroke should reset the trail');
   proto.getBoundingClientRect = real;
   // boss loop
   w.__md.run.enemy.boss = true; $('bgmBtn').click(); $('bgmBtn').click(); await settle(w, 10);

@@ -1,4 +1,4 @@
-/* Mint Dungeon — core rules (v1.8.0)
+/* Mint Dungeon — core rules (v1.8.1)
    ---------------------------------------------------------------------------
    Pure game logic: no DOM, no timers, no storage. The page (game.js) and the
    Node tests (tests/core.test.js) both run this same file, so what the tests
@@ -18,7 +18,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '1.8.0';
+  var VERSION = '1.8.1';
   var W = 6, H = 6, N = W * H;
   var SYMBOLS = ['s', 'b', 'h', 'm', 'c'];
   var LAST_STAGE = 20;       // Phase 2b: stages 11-20 (v1.0-1.1 ended at 10)
@@ -174,6 +174,20 @@
     return [1, 1.15, 1.3, 1.45, 1.6][n - 3];
   }
   function groupMult(count) { return count >= 3 ? 1.2 : count === 2 ? 1.1 : 1; }
+
+  /* v1.8.1: how strong the run under the finger is right now. `n` is the
+     length of the same-symbol run that ends at the newest tile. Tier 0 is
+     not yet a run (under 3), 1 is 3-4 tiles, 2 is 5-7 (×1.3 and up), 3 is
+     8 or more (the ×1.75 cap). The board uses it for the trail and buzz. */
+  function strokePower(board, path) {
+    var n = 0;
+    if (path && path.length) {
+      var sym = board[path[path.length - 1]];
+      for (var k = path.length - 1; k >= 0 && board[path[k]] === sym; k--) n++;
+    }
+    var tier = n >= 8 ? 3 : n >= 5 ? 2 : n >= 3 ? 1 : 0;
+    return { n: n, mult: lengthMult(n), tier: tier, max: n >= 8 };
+  }
 
   /* ---------- board helpers ---------- */
 
@@ -969,7 +983,7 @@
     skillCost: skillCost, dailySeed: dailySeed, upgradeRun: upgradeRun,
     seedCode: seedCode, runCode: runCode, parseCode: parseCode, dayNum: dayNum, hitTier: hitTier,
     fnv1a: fnv1a, Rng: Rng, stageRng: stageRng,
-    lengthMult: lengthMult, groupMult: groupMult,
+    lengthMult: lengthMult, groupMult: groupMult, strokePower: strokePower,
     adjacent: adjacent, findLines: findLines, hasMove: hasMove, collapse: collapse,
     readPath: readPath, effectOf: effectOf, enemyFor: enemyFor, intent: intent,
     newRun: newRun, startStage: startStage, playerMove: playerMove, castSkill: castSkill,
