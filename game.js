@@ -1,4 +1,4 @@
-/* 민트 던전 — UI, input, sound, save. v1.8.0
+/* 민트 던전 — UI, input, sound, save. v1.8.1
    Rules live in core.js (window.MDCore); this file only shows them.
    Storage: localStorage only (monomint.dungeon.v1). No server, no login. */
 (function () {
@@ -268,6 +268,8 @@
   var geo = null;         // tile centres measured once per stroke (v1.4.0)
   var lastPt = null;      // last pointer position, to fill in fast swipes
   var headShown = -1;     // the tile that last got the link bounce
+  var powerShown = 0;     // v1.8.1: stroke power tier the trail last showed
+  var surges = 0;         // v1.8.1: tier-up pulses shown (QA)
   var coach = 0;          // first-run guide step: 0 off, 1-3 on
   var hint = null;        // tiles the guide suggests
 
@@ -538,6 +540,11 @@
     if (g.mp) parts.push('<b class="pv-m">' + esc(t('preview.mp', { n: g.mp })) + '</b>');
     if (g.coins) parts.push('<b class="pv-c">' + esc(t('preview.coins', { n: g.coins })) + '</b>');
     if (g.breaks) parts.push('<b class="pv-x">' + esc(t('preview.breaks')) + '</b>');
+    var pw = C.strokePower(run.board, path);
+    if (pw.mult > 1) {
+      parts.push('<b class="pv-len pv-t' + pw.tier + '">' +
+        esc(t(pw.max ? 'preview.multMax' : 'preview.mult', { n: pw.mult.toFixed(2) })) + '</b>');
+    }
     var txt = parts.join(' · ');
     if (tapMode && !dragging) txt += ' — ' + esc(t('preview.tapConfirm'));
     el.preview.innerHTML = txt;
@@ -570,6 +577,19 @@
     });
     el.trailLine.setAttribute('points', pts.length > 1 ? pts.join(' ') : '');
     el.trail.classList.toggle('is-dead', !valid);
+    /* v1.8.1: a longer run is a stronger run (×1.3 from 5 tiles, ×1.75 at 8).
+       The trail thickens and glows by tier, and stepping up a tier while the
+       stroke grows gives one pulse and, on Android, one short buzz. */
+    var pw = valid ? C.strokePower(run.board, path) : { tier: 0 };
+    el.trail.classList.toggle('is-t2', pw.tier === 2);
+    el.trail.classList.toggle('is-t3', pw.tier === 3);
+    if (pw.tier >= 2 && pw.tier > powerShown) {
+      el.trail.classList.remove('is-surge'); void el.trail.getBoundingClientRect(); el.trail.classList.add('is-surge');
+      buzz(pw.tier === 3 ? [10, 24, 10, 24, 16] : [8, 24, 8]);
+      surges += 1;
+    }
+    if (pw.tier < 2) el.trail.classList.remove('is-surge');
+    powerShown = pw.tier;
     var hp = showHint ? hint.map(function (i) {
       var r = cells[i].getBoundingClientRect();
       return ((r.left + r.width / 2 - wrap.left) / (wrap.width || 1) * 600).toFixed(1) + ',' + ((r.top + r.height / 2 - wrap.top) / (wrap.height || 1) * 600).toFixed(1);
@@ -1721,6 +1741,10 @@
   /* test hook for tools/qa.mjs and tools/smoke-dom.mjs */
   window.__md = { get run() { return run; }, get save() { return save; }, checkAch: checkAch,
     get song() { return chip && chip.song || ''; },
+    get surges() { return surges; },
+    /* v1.8.1 QA: draw a stroke tile by tile without a finger */
+    draw: function (p) { path = []; for (var k = 0; k < p.length; k++) { path.push(p[k]); paintPath(); } renderPreview(); },
+    clear: function () { clearPath(); },
     commit: function (p) { path = p.slice(); commit(); } };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

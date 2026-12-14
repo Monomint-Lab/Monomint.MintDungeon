@@ -66,3 +66,19 @@ test('hit tiers: light, heavy, crushing, and a kill is always crushing', () => {
   assert.equal(C.hitTier(10, 0, false), 1);
   assert.equal(C.hitTier(NaN, 100, false), 0);
 });
+
+/* v1.8.1: stroke power for the trail */
+test('stroke power: tiers by the run under the finger, mixed strokes count the last run', () => {
+  const b = new Array(36).fill('s');
+  assert.deepEqual(C.strokePower(b, []), { n: 0, mult: 0, tier: 0, max: false });
+  assert.equal(C.strokePower(b, [0, 1]).tier, 0);
+  assert.equal(C.strokePower(b, [0, 1, 2]).tier, 1);
+  assert.equal(C.strokePower(b, [0, 1, 2, 3]).mult, 1.15);
+  const five = C.strokePower(b, [0, 1, 2, 3, 4]);
+  assert.equal(five.tier, 2); assert.equal(five.mult, 1.3);
+  const eight = C.strokePower(b, [0, 1, 2, 3, 4, 5, 11, 10]);
+  assert.equal(eight.tier, 3); assert.equal(eight.mult, 1.75); assert.ok(eight.max);
+  const mixed = b.slice(); mixed[0] = 'b'; mixed[1] = 'b'; mixed[2] = 'b';
+  const m = C.strokePower(mixed, [0, 1, 2, 3, 4, 5, 11]);
+  assert.equal(m.n, 4); assert.equal(m.tier, 1);
+});
