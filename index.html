@@ -57,11 +57,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="민트 던전" data-i18n-content="meta.appleTitle">
-<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.8.1">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=1.8.1">
-<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.8.1">
-<link rel="stylesheet" href="style.css?v=1.8.1">
-<link rel="stylesheet" href="assets/brand.css?v=1.8.1">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=1.9.0">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=1.9.0">
+<link rel="apple-touch-icon" href="assets/icon-192.png?v=1.9.0">
+<link rel="stylesheet" href="style.css?v=1.9.0">
+<link rel="stylesheet" href="assets/brand.css?v=1.9.0">
 <!-- AdSense — site ownership + Auto ads. Do not remove: without this tag Google cannot verify the site. -->
 <meta name="google-adsense-account" content="ca-pub-4329093663684341">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4329093663684341" crossorigin="anonymous"></script>
@@ -126,7 +126,7 @@
       <span class="hud-title">Mono<span>Mint</span></span>
     </a>
     <div class="hud-right">
-      <span class="mm-pill hud-pill">v1.8.1</span>
+      <span class="mm-pill hud-pill">v1.9.0</span>
       <button class="icon-btn" id="bgmBtn" type="button" aria-pressed="true" aria-label="배경음악 끄기" data-i18n-aria-label="a11y.bgmOff">
         <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M9 17.5V6.2l10-2v11.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
@@ -393,6 +393,11 @@
       <p class="panel-sub" id="resultDetail"></p>
       <p class="panel-sub result-bank" id="resultBank"></p>
       <p class="panel-hint" id="resultBest"></p>
+      <div class="result-goals" id="resultGoals" hidden>
+        <p class="goals-title" data-i18n="goal.title">다음 목표</p>
+        <ul class="goals-list" id="goalsList"></ul>
+        <button class="mm-btn mm-btn--ghost goals-btn" id="goalBtn" type="button" data-i18n="goal.open" hidden>금고 열기</button>
+      </div>
       <div class="share-card" id="shareCard" aria-hidden="true"></div>
       <button class="mm-btn big-btn" id="againBtn" type="button" data-i18n="result.again">다시 도전</button>
       <div class="row2">
@@ -410,10 +415,10 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="i18n.js?v=1.8.1"></script>
-<script src="assets/i18n.js?v=1.8.1"></script>
-<script src="core.js?v=1.8.1"></script>
-<script src="sfx.js?v=1.8.1"></script>
-<script src="game.js?v=1.8.1"></script>
+<script src="i18n.js?v=1.9.0"></script>
+<script src="assets/i18n.js?v=1.9.0"></script>
+<script src="core.js?v=1.9.0"></script>
+<script src="sfx.js?v=1.9.0"></script>
+<script src="game.js?v=1.9.0"></script>
 </body>
 </html>

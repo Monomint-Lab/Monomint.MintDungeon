@@ -1,4 +1,4 @@
-/* Mint Dungeon — chiptune sound effects (v1.8.1)
+/* Mint Dungeon — chiptune sound effects (v1.9.0)
    ---------------------------------------------------------------------------
    Every sound is made on the spot with Web Audio: pulse waves (12.5%, 25%,
    50% duty, the classic 8-bit timbres), a triangle bass and a noise channel.
@@ -310,5 +310,5 @@
     };
   }
 
-  return { VERSION: '1.8.1', NAMES: NAMES, SONGS: SONGS, MAX_VOICES: MAX_VOICES, BGM_VOICES: BGM_VOICES, create: create, hz: hz, pulseCoeffs: pulseCoeffs };
+  return { VERSION: '1.9.0', NAMES: NAMES, SONGS: SONGS, MAX_VOICES: MAX_VOICES, BGM_VOICES: BGM_VOICES, create: create, hz: hz, pulseCoeffs: pulseCoeffs };
 });

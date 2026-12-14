@@ -1,4 +1,4 @@
-/* Mint Dungeon — core rules (v1.8.1)
+/* Mint Dungeon — core rules (v1.9.0)
    ---------------------------------------------------------------------------
    Pure game logic: no DOM, no timers, no storage. The page (game.js) and the
    Node tests (tests/core.test.js) both run this same file, so what the tests
@@ -18,7 +18,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '1.8.1';
+  var VERSION = '1.9.0';
   var W = 6, H = 6, N = W * H;
   var SYMBOLS = ['s', 'b', 'h', 'm', 'c'];
   var LAST_STAGE = 20;       // Phase 2b: stages 11-20 (v1.0-1.1 ended at 10)
@@ -969,12 +969,48 @@
       .map(function (a) { return a.id; });
   }
 
+  /* ---------- v1.9.0: next goals (result screen) ----------
+     Two short lines that give the next run a reason, from the save alone:
+     the vault (how many upgrades the banked gold buys now, or how much more
+     the cheapest one needs) and the locked achievement closest to done.
+     o = {bank, meta: {id: lv}, tree: {id: tier}, stats, ach: {id: day}}.
+     Returns [] when there is nothing left to aim for. Pure, no rewards. */
+  function nextGoals(o) {
+    o = o || {};
+    var bank = Math.max(0, Math.floor(+o.bank || 0));
+    var meta = o.meta || {}, tree = o.tree || {}, ach = o.ach || {}, stats = o.stats || {};
+    var out = [], buy = 0, gap = Infinity, gapId = null;
+    META.forEach(function (id) {
+      var lv = meta[id] | 0, cost = metaCost(lv);
+      if (cost === Infinity) return;
+      if (bank >= cost) buy++;
+      else if (cost - bank < gap) { gap = cost - bank; gapId = id; }
+    });
+    Object.keys(TREE).forEach(function (id) {
+      var lv = tree[id] | 0, cost = treeCost(lv);
+      if (cost === Infinity) return;
+      if (bank >= cost) buy++;
+      else if (cost - bank < gap) { gap = cost - bank; gapId = 'tree.' + id; }
+    });
+    if (buy > 0) out.push({ kind: 'buy', n: buy, bank: bank });
+    else if (gapId) out.push({ kind: 'save', gap: gap, id: gapId, bank: bank });
+    var best = null, bestRatio = -1;
+    ACHIEVEMENTS.forEach(function (a) {
+      if (ach[a.id]) return;
+      var have = achievementProgress(a, stats), ratio = have / a.goal;
+      if (have >= a.goal) return;           // earned but not yet recorded: the page toasts it
+      if (ratio > bestRatio) { bestRatio = ratio; best = { kind: 'ach', id: a.id, have: have, goal: a.goal }; }
+    });
+    if (best) out.push(best);
+    return out;
+  }
+
   return {
     VERSION: VERSION, W: W, H: H, N: N, SYMBOLS: SYMBOLS, LAST_STAGE: LAST_STAGE, DAILY_LAST: DAILY_LAST,
     MP_MAX: MP_MAX, UPGRADES: UPGRADES, SKILLS: SKILLS, ENEMIES: ENEMIES,
     BOSS_STAGES: BOSS_STAGES, STAGE_PLAN: STAGE_PLAN, firstStage: firstStage, kindOf: kindOf,
     ALT_BOSS: ALT_BOSS, bossOf: bossOf, BOLT_BREAK: BOLT_BREAK,
-    ACHIEVEMENTS: ACHIEVEMENTS, achievementsFor: achievementsFor, achievementProgress: achievementProgress,
+    ACHIEVEMENTS: ACHIEVEMENTS, achievementsFor: achievementsFor, achievementProgress: achievementProgress, nextGoals: nextGoals,
     DIFFS: DIFFS, DIFF: DIFF,
     META: META, META_MAX: META_MAX, metaCost: metaCost, metaBonus: metaBonus,
     TREE: TREE, TREE_COST: TREE_COST, treeCost: treeCost, treeLv: treeLv,
