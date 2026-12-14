@@ -1,4 +1,4 @@
-/* Mint Dungeon — core rules (v1.7.1)
+/* Mint Dungeon — core rules (v1.8.0)
    ---------------------------------------------------------------------------
    Pure game logic: no DOM, no timers, no storage. The page (game.js) and the
    Node tests (tests/core.test.js) both run this same file, so what the tests
@@ -18,7 +18,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '1.7.1';
+  var VERSION = '1.8.0';
   var W = 6, H = 6, N = W * H;
   var SYMBOLS = ['s', 'b', 'h', 'm', 'c'];
   var LAST_STAGE = 20;       // Phase 2b: stages 11-20 (v1.0-1.1 ended at 10)
@@ -85,6 +85,17 @@
      bounty: +50% gold from clears · iron: enemy HP +25%, enemy ATK −20% */
   var DAILY_RULES = ['glass', 'surge', 'bounty', 'iron'];
   function dailyRule(day) { return DAILY_RULES[fnv1a('rule:' + day) % DAILY_RULES.length]; }
+
+  /* ---------- v1.8.0: hit feel ----------
+     How hard a hit lands, for the screen: 0 none, 1 light, 2 heavy (15%+ of
+     the foe's max HP or 25+), 3 crushing (35%+, 60+, or the killing blow). */
+  function hitTier(dmg, maxHp, killed) {
+    dmg = +dmg || 0;
+    if (dmg <= 0) return 0;
+    if (killed) return 3;
+    var f = maxHp > 0 ? dmg / maxHp : 0;
+    return f >= 0.35 || dmg >= 60 ? 3 : f >= 0.15 || dmg >= 25 ? 2 : 1;
+  }
 
   /* ---------- v1.7.0: seed codes ----------
      8 characters (Crockford base32, no I L O U), shown as XXXX-XXXX. The first
@@ -956,7 +967,7 @@
     DAILY_RULES: DAILY_RULES, dailyRule: dailyRule,
     RELICS: RELICS, RELIC_STAGES: RELIC_STAGES, hasRelic: hasRelic, pickRelic: pickRelic,
     skillCost: skillCost, dailySeed: dailySeed, upgradeRun: upgradeRun,
-    seedCode: seedCode, runCode: runCode, parseCode: parseCode, dayNum: dayNum,
+    seedCode: seedCode, runCode: runCode, parseCode: parseCode, dayNum: dayNum, hitTier: hitTier,
     fnv1a: fnv1a, Rng: Rng, stageRng: stageRng,
     lengthMult: lengthMult, groupMult: groupMult,
     adjacent: adjacent, findLines: findLines, hasMove: hasMove, collapse: collapse,

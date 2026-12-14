@@ -31,3 +31,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test tests/*.test.js && node tools/smoke-dom.mjs
+
+  # v1.8.0: real-browser QA at 390/320/1280 x KO/EN (scroll, 44px targets, drag, sheets)
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm i --no-save playwright@1.49.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/qa.mjs

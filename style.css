@@ -64,7 +64,7 @@ button { font: inherit; }
 
 /* ---------- HUD ---------- */
 .hud { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 8px; }
-.hud-brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; text-decoration: none; color: var(--ink); }
+.hud-brand { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; text-decoration: none; color: var(--ink); }
 .hud-mark { width: 22px; height: 22px; flex-shrink: 0; }
 .hud-title { font-size: 13px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
 .hud-title span { color: var(--mint); }
@@ -140,7 +140,8 @@ button { font: inherit; }
 .board-wrap { position: relative; width: var(--board); margin: 0 auto; aspect-ratio: 1 / 1; }
 .board {
   position: absolute; inset: 0;
-  display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(6, 1fr); gap: 5px;
+  /* v1.8.0: minmax(0, 1fr) so a tile's icon can never stretch a row past the board (seen in Chromium QA) */
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 5px;
   padding: 6px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255, 255, 255, .02);
   touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer;
 }
@@ -149,11 +150,11 @@ button { font: inherit; }
 .board { -webkit-touch-callout: none; }
 .board.is-nope { animation: nope .26s ease-out; }
 .cell {
-  position: relative; border-radius: 11px; display: grid; place-items: center;
+  position: relative; border-radius: 11px; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden;
   background: rgba(255, 255, 255, .045); border: 1px solid rgba(255, 255, 255, .06);
   transition: transform .12s, background .12s, border-color .12s, opacity .18s;
 }
-.cell svg { width: 66%; height: 66%; pointer-events: none; }
+.cell svg { position: absolute; inset: 17%; width: 66%; height: 66%; pointer-events: none; }
 .cell.t-s, .demo-tile.t-s { color: var(--c-s); }
 .cell.t-b, .demo-tile.t-b { color: var(--c-b); }
 .cell.t-h, .demo-tile.t-h { color: var(--c-h); }
@@ -166,7 +167,7 @@ button { font: inherit; }
 .cell.is-cursor { box-shadow: 0 0 0 2px #fff inset; }
 .cell.is-locked { opacity: .5; }
 .cell.is-locked::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(6, 8, 9, .55); }
-.cell .lock { position: absolute; width: 42%; height: 42%; color: #fff; z-index: 1; }
+.cell .lock { position: absolute; inset: 29%; width: 42%; height: 42%; color: #fff; z-index: 1; }
 .cell.is-pop { animation: pop .22s ease-out both; }
 .cell.is-drop { animation: drop .3s cubic-bezier(.2, .9, .3, 1.15) both; }
 .cell.is-chain { animation: chain .22s ease-out forwards; }
@@ -464,3 +465,25 @@ button, .mm-btn, .offer, .skill, .diff-opt { touch-action: manipulation; }
 .codex-art--relic svg { width: 28px; height: 28px; color: var(--gold); }
 .tut-btn { width: 100%; max-width: 360px; min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .codex-bar i { transition: none; } }
+
+/* ---------- v1.8.0: hit feel, one-hand cancel, left-hand layout ---------- */
+.float.is-heavy { font-size: 1.35em; }
+.float.is-crush { font-size: 1.7em; color: #fff; text-shadow: 0 0 10px var(--mint), 0 2px 0 rgba(0, 0, 0, .5); }
+.enemy.is-hit2 .enemy-art { animation: knock .34s, hitflash .34s; }
+.enemy.is-hit3 .enemy-art { animation: knock2 .42s, hitflash .42s; }
+#battleScreen.is-quake { animation: quake .32s; }
+#battleScreen.is-jolt { animation: jolt .24s; }
+.board.is-cancel { opacity: .55; outline: 2px dashed var(--dim); outline-offset: 4px; }
+.board.is-cancel .in-path { filter: grayscale(1); }
+.hand-btn { width: 100%; min-height: 44px; }
+.hand-left .skills { direction: rtl; }
+.hand-left .skills > * { direction: ltr; }
+#bgmBtn:disabled { opacity: .4; }
+@keyframes knock { 0%, 100% { transform: none; } 20% { transform: translateX(-9px) scale(.96); } 60% { transform: translateX(6px); } }
+@keyframes knock2 { 0%, 100% { transform: none; } 15% { transform: translateX(-14px) scale(.9) rotate(-4deg); } 45% { transform: translateX(10px) rotate(2deg); } 75% { transform: translateX(-4px); } }
+@keyframes quake { 0%, 100% { transform: none; } 20% { transform: translate(-4px, 2px); } 40% { transform: translate(4px, -2px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, 0); } }
+@keyframes jolt { 0%, 100% { transform: none; } 30% { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .enemy.is-hit2 .enemy-art, .enemy.is-hit3 .enemy-art { animation: hitflash .3s; }
+  #battleScreen.is-quake, #battleScreen.is-jolt { animation: none; }
+}

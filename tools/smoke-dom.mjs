@@ -5,7 +5,8 @@
    Plays a turn by keyboard, opens the shop, picks a relic, ends a run,
    plays the daily dungeon, buys a permanent upgrade, opens the codex,
    picks a difficulty and plays stages 14, 15 and 20, upgrades v1 and v2 saves, switches language,
-   walks the v1.4.0 first-run guide, swipes with fake tile rectangles, and loads guide.html — failing on
+   walks the v1.4.0 first-run guide, swipes with fake tile rectangles, checks the v1.8.0 music, cancel
+   gesture and hand layout with a fake AudioContext, and loads guide.html — failing on
    any script error. Layout checks
    (scroll, 44px targets, drag) need tools/qa.mjs with a real browser. */
 import fs from 'node:fs';
@@ -36,7 +37,7 @@ class Local extends ResourceLoader {
   }
 }
 
-async function open(file, lang, seed, query) {
+async function open(file, lang, seed, query, setup) {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', e => errors.push(String(e.message || e)));
@@ -48,6 +49,7 @@ async function open(file, lang, seed, query) {
       w.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
       w.HTMLElement.prototype.setPointerCapture = () => {};
       if (seed) w.localStorage.setItem('monomint.dungeon.v1', JSON.stringify(seed));
+      if (setup) setup(w);
     }
   });
   await new Promise(r => dom.window.addEventListener('load', r));
@@ -578,6 +580,85 @@ for (const lang of ['ko', 'en']) {
   $('tutBtn').click(); await settle(w, 20);
   $('coachSkip').click(); await settle(w, 20);
   if (w.__md.run || $('startScreen').hidden) fail('skipping the tutorial should go home');
+  errors.forEach(e => fail('script error: ' + e));
+}
+/* v1.8.0: a stand-in AudioContext, so the music can be heard to start and stop */
+function fakeAudio(w) {
+  const param = () => ({ value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} });
+  const node = () => ({ connect() {}, disconnect() {}, gain: param(), frequency: param(), playbackRate: param(), Q: param(),
+    threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(),
+    start() {}, stop() {}, setPeriodicWave() {}, type: '' });
+  w.AudioContext = function () {
+    return { state: 'running', currentTime: 0, sampleRate: 44100, destination: node(), resume() { return Promise.resolve(); },
+      createGain: node, createDynamicsCompressor: node, createBiquadFilter: node, createOscillator: node, createBufferSource: node,
+      createPeriodicWave: () => ({}), createBuffer: (c, n) => { const d = new Float32Array(n); return { length: n, getChannelData: () => d }; } };
+  };
+}
+for (const lang of ['ko', 'en']) {
+  console.log('v1.8.0 music, cancel gesture, hand layout ' + lang);
+  const C = require(path.join(ROOT, 'core.js'));
+  const { d, w, errors } = await open('index.html', lang, { v: 3, run: null, best: null, sound: true, bank: 0, tut: true }, '', fakeAudio);
+  const $ = id => d.getElementById(id);
+  if (d.querySelector('.hud-pill').textContent !== 'v' + C.VERSION) fail('version pill should read v' + C.VERSION);
+  if ($('bgmBtn').getAttribute('aria-pressed') !== 'true') fail('music should be on by default');
+  if (w.__md.song) fail('no music on the start screen');
+  $('playBtn').click(); await settle(w, 30);
+  if (w.__md.song !== 'dungeon') fail('battle should play the dungeon loop: ' + w.__md.song);
+  $('bgmBtn').click(); await settle(w, 10);
+  if (w.__md.song || w.__md.save.bgm !== false) fail('music button should stop the music and save it');
+  if ($('bgmBtn').getAttribute('aria-pressed') !== 'false') fail('music button should show off');
+  $('bgmBtn').click(); await settle(w, 10);
+  if (w.__md.song !== 'dungeon') fail('music button should bring the loop back');
+  $('soundBtn').click(); await settle(w, 10);
+  if (w.__md.song || !$('bgmBtn').disabled) fail('sound off should stop the music and grey the music button');
+  $('soundBtn').click(); await settle(w, 10);
+  if (w.__md.song !== 'dungeon') fail('sound on should resume the music');
+  // cancel: drag out of the board and let go
+  const proto = w.Element.prototype, real = proto.getBoundingClientRect;
+  proto.getBoundingClientRect = function () {
+    if (this.classList && this.classList.contains('cell')) {
+      const i = +this.getAttribute('data-i'), x = (i % 6) * 50, y = Math.floor(i / 6) * 50;
+      return { left: x, top: y, width: 46, height: 46, right: x + 46, bottom: y + 46, x, y };
+    }
+    if (this.id === 'board') return { left: 0, top: 0, width: 296, height: 296, right: 296, bottom: 296, x: 0, y: 0 };
+    return real.call(this);
+  };
+  const board = $('board'), r = w.__md.run;
+  const ptr = (type, x, y) => board.dispatchEvent(new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+  r.board.splice(0, 4, 's', 's', 's', 'b'); r.board[6] = 'h'; r.board[7] = 'h'; r.board[8] = 'm';
+  ptr('pointerdown', 23, 23); ptr('pointermove', 73, 23); ptr('pointermove', 123, 23);
+  if (d.querySelectorAll('#board .in-path').length !== 3) fail('stroke of 3 before the cancel');
+  ptr('pointermove', 123, 360);
+  if (!board.classList.contains('is-cancel')) fail('dragging off the board should show the cancel state');
+  if ($('preview').textContent !== w.MM_I18N[lang]['preview.cancel']) fail('preview should say let go to cancel: ' + $('preview').textContent);
+  ptr('pointerup', 123, 360); await settle(w, 20);
+  if (r.turns !== 0 || d.querySelectorAll('#board .in-path').length || board.classList.contains('is-cancel')) fail('letting go off the board should cancel the stroke');
+  // coming back onto the board keeps the stroke
+  ptr('pointerdown', 23, 23); ptr('pointermove', 73, 23); ptr('pointermove', 123, 23); ptr('pointermove', 123, 360); ptr('pointermove', 123, 23);
+  if (board.classList.contains('is-cancel')) fail('back on the board should drop the cancel state');
+  ptr('pointerup', 123, 23); await settle(w, 40);
+  if (r.turns !== 1) fail('stroke after coming back should play');
+  proto.getBoundingClientRect = real;
+  // boss loop
+  w.__md.run.enemy.boss = true; $('bgmBtn').click(); $('bgmBtn').click(); await settle(w, 10);
+  if (w.__md.song !== 'boss') fail('a boss should play the boss loop: ' + w.__md.song);
+  // tab hidden
+  Object.defineProperty(d, 'hidden', { configurable: true, get: () => true });
+  d.dispatchEvent(new w.Event('visibilitychange'));
+  if (w.__md.song) fail('hidden tab should stop the music');
+  Object.defineProperty(d, 'hidden', { configurable: true, get: () => false });
+  d.dispatchEvent(new w.Event('visibilitychange'));
+  if (w.__md.song !== 'boss') fail('visible tab should resume the music');
+  // result stops it
+  $('giveUpBtn').click(); $('giveUpBtn').click(); await settle(w, 30);
+  if (w.__md.song) fail('the result should stop the music');
+  $('homeBtn').click(); await settle(w, 20);
+  // hand layout
+  if ($('handBtn').getAttribute('aria-pressed') !== 'false' || d.body.classList.contains('hand-left')) fail('right hand by default');
+  $('handBtn').click(); await settle(w, 10);
+  if (!d.body.classList.contains('hand-left') || w.__md.save.hand !== 'left') fail('hand button should switch to left and save');
+  if ($('handBtn').textContent !== w.MM_I18N[lang]['hand.left']) fail('hand button label: ' + $('handBtn').textContent);
+  if (JSON.parse(w.localStorage.getItem('monomint.dungeon.v1')).hand !== 'left') fail('hand should persist');
   errors.forEach(e => fail('script error: ' + e));
 }
 for (const lang of ['ko', 'en']) {
