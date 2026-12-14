@@ -1,4 +1,4 @@
-/* 민트 던전 — UI, input, sound, save. v1.9.0
+/* 민트 던전 — UI, input, sound, save. v2.0.0
    Rules live in core.js (window.MDCore); this file only shows them.
    Storage: localStorage only (monomint.dungeon.v1). No server, no login. */
 (function () {
@@ -29,7 +29,8 @@
   var DAILY_TRIES = 3;
   var save = { v: 3, run: null, drun: null, best: null, sound: true, bank: 0, meta: {}, codex: {},
                daily: { day: '', tries: 0, best: 0, won: false }, diff: 'normal', tut: false,
-               stats: {}, ach: {}, tree: {}, streak: { n: 0, last: '' }, relics: {}, bgm: true, hand: 'right' };
+               stats: {}, ach: {}, tree: {}, streak: { n: 0, last: '' }, relics: {}, bgm: true, hand: 'right',
+               hero: 'knight', heroBest: {} };   // v2.0.0: picked hero, best stage per hero
   /* v1.6.0: skill tree levels (save.tree = {strike: 0-3, ...}) and the daily
      streak (save.streak = {n: days in a row, last: 'YYYY-MM-DD' of the last
      daily clear}). Same save key and version. */
@@ -56,6 +57,8 @@
       save.sound = d.sound !== false;
       save.bgm = d.bgm !== false;                       // v1.8.0
       save.hand = d.hand === 'left' ? 'left' : 'right'; // v1.8.0: one-hand layout
+      save.hero = C.HERO_IDS.indexOf(d.hero) >= 0 ? d.hero : 'knight';   // v2.0.0
+      C.HERO_IDS.forEach(function (id) { var n = int(d.heroBest && d.heroBest[id], 0, C.LAST_STAGE); if (n) save.heroBest[id] = n; });
       /* v1.4.0: first-run guide done. Players from before v1.4.0 who already
          have a record skip it. */
       save.tut = d.tut === true || (d.tut === undefined && !!save.best);
@@ -136,6 +139,34 @@
     buy: function () { snd('buy'); },
     bad: function () { buzz(28); snd('bad'); }
   };
+  /* v2.0.0: iOS keeps Web Audio locked until a sound starts inside a touch.
+     The first touch or key anywhere makes the context and plays one silent
+     sample; music starts after that. If it fails the game stays silent. */
+  var unlocked = false;
+  function unlockAudio() {
+    if (unlocked || !save.sound) return;
+    var a = audio();
+    if (!a) return;
+    try {
+      var b = a.createBuffer(1, 1, 22050), src = a.createBufferSource();
+      src.buffer = b; src.connect(a.destination); src.start(0);
+    } catch (e) { /* older engines */ }
+    unlocked = true;
+    document.removeEventListener('pointerdown', unlockAudio, true);
+    document.removeEventListener('keydown', unlockAudio, true);
+    music();
+  }
+
+  /* ---------- v2.0.0: heroes (original inline SVG) ---------- */
+  var HERO_ART = {
+    knight: '<ellipse cx="32" cy="59" rx="18" ry="3" fill="#000" opacity=".3"/><path d="M18 58V40c0-8 6-12 14-12s14 4 14 12v18Z" fill="#2c6f62"/><path d="M20 30c0-11 5-20 12-20s12 9 12 20Z" fill="#c9e9e1"/><path d="M32 10V4" stroke="#38f2c7" stroke-width="4" stroke-linecap="round"/><rect x="21" y="24" width="22" height="5" rx="2" fill="#0d2a25"/><rect x="24" y="25.4" width="16" height="2.2" rx="1.1" fill="#38f2c7"/><path d="M6 36h16v10c0 7-8 11-8 11s-8-4-8-11Z" fill="#38f2c7"/><path d="M14 39v14M9 45h10" stroke="#0d2a25" stroke-width="2.4" stroke-linecap="round"/><path d="M50 22v26" stroke="#e5f3ef" stroke-width="3.4" stroke-linecap="round"/><path d="M45 46h10" stroke="#ffd76a" stroke-width="3" stroke-linecap="round"/>',
+    rogue: '<ellipse cx="32" cy="59" rx="18" ry="3" fill="#000" opacity=".3"/><path d="M16 58l4-22c2-9 7-14 12-14s10 5 12 14l4 22Z" fill="#3b2a66"/><path d="M14 34C14 18 22 8 32 8s18 10 18 26c-5-4-11-6-18-6s-13 2-18 6Z" fill="#6f58c4"/><path d="M20 32c3-3 7-4 12-4s9 1 12 4l-2 6H22Z" fill="#120b24"/><path d="M25 33l5 1.4M39 33l-5 1.4" stroke="#ffd76a" stroke-width="2.4" stroke-linecap="round"/><path d="M6 50 18 38M58 50 46 38" stroke="#dfe7ff" stroke-width="3.4" stroke-linecap="round"/><path d="M15 41l4 4M49 41l-4 4" stroke="#ff7a9a" stroke-width="3" stroke-linecap="round"/><path d="M28 46h8" stroke="#9b84e8" stroke-width="2.4" stroke-linecap="round"/>',
+    sage: '<ellipse cx="32" cy="59" rx="18" ry="3" fill="#000" opacity=".3"/><path d="M14 58 20 30c2-10 6-16 12-16s10 6 12 16l6 28Z" fill="#2f6e43"/><path d="M20 30c1-12 6-20 12-20s11 8 12 20c-4-3-8-4-12-4s-8 1-12 4Z" fill="#4c9a5e"/><circle cx="32" cy="32" r="7.5" fill="#f2e6c9"/><circle cx="29" cy="31" r="1.5" fill="#1d2a1d"/><circle cx="35" cy="31" r="1.5" fill="#1d2a1d"/><path d="M27 37c3 4 7 4 10 0v6c-3 3-7 3-10 0Z" fill="#e9eef2"/><path d="M52 12v46" stroke="#a5784a" stroke-width="3.4" stroke-linecap="round"/><circle cx="52" cy="10" r="5.5" fill="#7cf0c8"/><circle cx="52" cy="10" r="9" fill="#7cf0c8" opacity=".25"/><path d="M24 50h16" stroke="#9be27a" stroke-width="2.4" stroke-linecap="round"/>'
+  };
+  function heroArt(id) { return '<svg viewBox="0 0 64 64" role="presentation">' + (HERO_ART[id] || HERO_ART.knight) + '</svg>'; }
+  /* v2.0.0: how each enemy attacks on screen (rules don't change) */
+  var CHARGE = ['slime', 'golem', 'beetle', 'hydra', 'mire'], SHOT = ['vine', 'shade', 'ember', 'wisp', 'storm'];
+  function attackStyle(id) { return CHARGE.indexOf(id) >= 0 ? 'charge' : SHOT.indexOf(id) >= 0 ? 'shot' : 'slash'; }
 
   /* ---------- enemy art (original inline SVG) ---------- */
 
@@ -287,7 +318,8 @@
      'achBtn', 'achSheet', 'achList', 'achCount', 'achClose',
      'dailyRule', 'hintCleanse', 'metaHint',
      'codexBar', 'tutBtn', 'bgmBtn', 'handBtn', 'tutSheet', 'tutTitle', 'tutLine', 'tutPlay', 'tutHome',
-     'seedBtn', 'seedSheet', 'seedInput', 'seedInfo', 'seedGo', 'seedCur', 'seedClose', 'shareCard', 'shareBtn', 'cardBtn'].forEach(function (id) { el[id] = $(id); });
+     'seedBtn', 'seedSheet', 'seedInput', 'seedInfo', 'seedGo', 'seedCur', 'seedClose', 'shareCard', 'shareBtn', 'cardBtn',
+     'heroRow', 'heroLine', 'heroAva', 'comboChip', 'vignette', 'shotFx', 'slashFx', 'mePops', 'boardWrap'].forEach(function (id) { el[id] = $(id); });
     el.metaTabs = Array.prototype.slice.call(document.querySelectorAll('[data-tab]'));
     el.codexTabs = Array.prototype.slice.call(document.querySelectorAll('[data-ctab]'));
     el.enemy = document.querySelector('.enemy');
@@ -321,6 +353,7 @@
       : b.diff && b.diff !== 'normal' ? t('start.bestDiff', { diff: t('diff.' + b.diff), stage: b.stage, score: b.score })
       : t('start.best', { stage: b.stage, score: b.score });
     renderDiff();
+    renderHeroes();
     el.firstLine.hidden = save.tut || !!save.run;
     if (save.run) {
       el.playBtn.textContent = t('start.resume', { stage: save.run.stage });
@@ -367,6 +400,27 @@
     track('diff_pick', { diff: id });
     if (focus) { var b = el.diffRow.querySelector('[data-diff="' + id + '"]'); if (b) b.focus(); }
   }
+  /* v2.0.0: hero picker. The pick is kept in the save and applies to the next
+     new run (adventure or today's dungeon); a run in progress keeps its hero. */
+  function renderHeroes() {
+    el.heroRow.innerHTML = C.HERO_IDS.map(function (id) {
+      var on = id === save.hero, best = save.heroBest[id];
+      return '<button class="hero-opt" type="button" role="radio" data-hero="' + id + '" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '">' +
+        '<span class="hero-pic">' + heroArt(id) + '</span><b>' + esc(t('hero.' + id)) + '</b>' +
+        '<span class="hero-best">' + esc(best ? t('hero.best', { n: best }) : t('hero.new')) + '</span></button>';
+    }).join('');
+    var cur = save.run && save.run.hero;
+    el.heroLine.textContent = t('hero.' + save.hero + '.d') + (cur && cur !== save.hero ? ' · ' + t('hero.nextRun', { name: t('hero.' + cur) }) : '');
+  }
+  function setHero(id, focus) {
+    if (C.HERO_IDS.indexOf(id) < 0 || id === save.hero) return;
+    save.hero = id;
+    persist();
+    renderHeroes();
+    snd('pick', C.HERO_IDS.indexOf(id));
+    track('hero_pick', { hero: id });
+    if (focus) { var b = el.heroRow.querySelector('[data-hero="' + id + '"]'); if (b) b.focus(); }
+  }
   function enemyName(e) {
     var n = t('enemy.' + (e.id === 'twin' && e.p2 ? 'twin2' : e.id));
     return e.elite ? t('enemy.elite', { name: n }) : n;
@@ -389,10 +443,10 @@
 
   function startRun(fresh) {
     if (fresh || !save.run) {
-      run = C.newRun(0, { meta: save.meta, diff: save.diff, tree: save.tree });
+      run = C.newRun(0, { meta: save.meta, diff: save.diff, tree: save.tree, hero: save.hero });
       save.run = run;
       persist();
-      track('stage_start', { stage: 1, boss: false, mode: 'normal', diff: run.diff });
+      track('stage_start', { stage: 1, boss: false, mode: 'normal', diff: run.diff, hero: run.hero });
     } else {
       run = save.run;
     }
@@ -410,7 +464,7 @@
       if (dailyLeft() <= 0) { toast(t('daily.none')); renderStart(); return; }
       var day = save.daily.day;
       save.daily.tries++;
-      run = C.newRun(C.dailySeed(day), { mode: 'daily', day: day });
+      run = C.newRun(C.dailySeed(day), { mode: 'daily', day: day, hero: save.hero });
       save.drun = run;
       track('daily_start', { try_no: save.daily.tries, rule: run.rule });
       track('stage_start', { stage: 1, boss: false, mode: 'daily' });
@@ -450,6 +504,7 @@
     el.enemy.classList.toggle('is-elite', !!e.elite);
     el.enemy.classList.toggle('is-p2', !!e.p2);
     el.enemy.classList.toggle('is-bolt', it.kind === 'bolt');
+    el.enemy.classList.toggle('is-threat', it.kind !== 'hit');   // v2.0.0: big attack telegraph
     el.enemyArt.innerHTML = enemyArt(e.id, e.p2);
     el.stageTag.textContent = t('hud.stage', { n: run.stage, last: run.lastStage });
     el.bossTag.hidden = !e.boss;
@@ -475,6 +530,15 @@
     el.meBar.setAttribute('aria-valuenow', run.hp);
     el.meBar.setAttribute('aria-label', 'HP');
     el.meBar.classList.toggle('is-low', run.hp <= run.maxHp * 0.3);
+    /* v2.0.0: hero, low-HP pulse, combo and fever */
+    var ava = run.hero || 'knight';
+    if (el.heroAva.getAttribute('data-hero') !== ava) { el.heroAva.innerHTML = heroArt(ava); el.heroAva.setAttribute('data-hero', ava); }
+    el.battleScreen.classList.toggle('is-low', run.hp > 0 && run.hp <= run.maxHp * 0.3);
+    el.boardWrap.classList.toggle('is-fever', run.fever > 0);
+    el.comboChip.classList.toggle('is-fever', run.fever > 0);
+    el.comboChip.textContent = run.fever > 0 ? t('fever.chip', { n: run.fever })
+      : t('combo.chip', { n: run.combo | 0, max: C.FEVER_AT });
+    el.comboChip.classList.toggle('is-on', (run.combo | 0) > 0);
     el.blockVal.textContent = run.block;
     el.blockChip.classList.toggle('is-on', run.block > 0);
     el.mpVal.textContent = run.mp;
@@ -486,7 +550,7 @@
     el.statusChip.textContent = st.join(' · ');
 
     el.hintStrike.textContent = t('skill.strike.hint', { n: run.atk * (C.treeLv(run, 'strike') >= 1 ? 7 : 6) });
-    el.hintBarrier.textContent = t('skill.barrier.hint', { n: 25 + run.def * 2 + (C.treeLv(run, 'barrier') >= 1 ? 10 : 0) });
+    el.hintBarrier.textContent = t('skill.barrier.hint', { n: 25 + run.def * 2 + (C.treeLv(run, 'barrier') >= 1 ? 10 : 0) + ((C.heroOf(run) || {}).wall || 0) });
     el.hintCleanse.textContent = t('skill.cleanse.hint', { n: C.treeLv(run, 'cleanse') >= 1 ? 45 : 35 });
     /* v1.6.0: a skill you can't use now stays pressable (aria-disabled), so a
        tap explains why and a long press shows what it does. */
@@ -654,20 +718,28 @@
     if (log.mp) { float('MP +' + log.mp, 'mp', n++); snd('mana', 0, 120); }
     if (log.coins) { float('+' + log.coins + 'G', 'coin', n++); snd('coin', 0, 140); }
     if (log.chains) snd('chain', log.chains, 230 + stagger);
+    /* v2.0.0: a rogue crit, the combo and the fever */
+    if (log.crit) { float(t('float.crit'), 'crit', n++, 3); snd('crit', 0, 40); }
+    if (log.feverStart) {
+      float(t('float.fever'), 'fever', n++, 3);
+      snd('fever', 0, 200 + stagger); buzz([16, 30, 16, 30, 40]);
+      setTimeout(function () { toast(t('fever.start', { n: C.FEVER_TURNS, x: C.FEVER_DMG })); }, 260 + stagger);
+    } else if (log.combo > 0) snd('combo', log.combo, 180 + stagger);
 
     /* v1.8.0: a short hit-stop after a heavy blow, so it lands before the board moves */
     wait(230 + stagger + (reduceMotion ? 0 : tier >= 3 ? 110 : tier === 2 ? 60 : 0)).then(function () {
       renderBoard(before);
       renderBattleNumbers();
-      if (log.chains) toast(t('preview.chain', { n: log.chains + 1 }));
-      return wait(log.enemy ? 260 : 120);
+      if (log.chains && !log.feverStart) toast(t('preview.chain', { n: log.chains + 1 }));
+      return log.enemy ? attackFx(log.enemy) : wait(120);
     }).then(function () {
       if (log.enemy) {
         var ev = log.enemy;
         if (ev.interrupted) snd('breakBolt');
         else if (ev.kind === 'bolt') snd('bolt');
-        if (ev.taken + ev.dot > 0) { float('-' + (ev.taken + ev.dot), 'hurt', 0); sfx.hurt(); hurtFx(ev.taken + ev.dot); }
-        else sfx.block();
+        if (ev.taken + ev.dot > 0) { mePop('-' + (ev.taken + ev.dot), 'hurt'); sfx.hurt(); hurtFx(ev.taken + ev.dot); }
+        else { mePop(t('float.blocked'), 'block'); sfx.block(); }
+        if (run.hp > 0 && run.hp <= run.maxHp * 0.3) snd('heart', 0, 420);
         /* stats: a smash or bolt fully blocked; a broken bolt */
         if ((ev.kind === 'smash' || ev.kind === 'bolt') && ev.taken === 0 && ev.blocked > 0) bump('perfect');
         if (ev.interrupted) bump('breaks');
@@ -676,7 +748,7 @@
       phaseFx(log);
       top('maxStroke', log.stroke || stroke.length);
       top('maxChains', log.chains);
-      if (log.reflect) float('-' + log.reflect, 'hurt', 1);
+      if (log.reflect) mePop('-' + log.reflect, 'hurt');
       noteToast(log);
       lastLog = turnText(log);
       busy = false;
@@ -703,7 +775,52 @@
     restart(el.me, 'is-hurt');
     var big = run && n >= run.maxHp * 0.2;
     buzz(big ? [35, 25, 35] : 18);
+    /* v2.0.0: red vignette at the edges (the board centre stays clear) and a
+       knock-back on the hero; reduced motion keeps only a softer flash */
+    el.vignette.classList.toggle('is-big', !!big);
+    restart(el.vignette, 'is-flash');
+    if (!reduceMotion) restart(el.heroAva, big ? 'is-knock2' : 'is-knock');
     if (big && !reduceMotion) restart(el.battleScreen, 'is-jolt');
+  }
+  /* v2.0.0: a number next to the hero, so damage taken reads where it lands */
+  function mePop(text, kind) {
+    if (reduceMotion) return;
+    var d = document.createElement('div');
+    d.className = 'me-pop me-pop--' + kind;
+    d.textContent = text;
+    el.mePops.appendChild(d);
+    while (el.mePops.children.length > 3) el.mePops.firstChild.remove();
+    setTimeout(function () { d.remove(); }, 900);
+  }
+  /* v2.0.0: the enemy's turn on screen — wind-up, then a charge, a slash or a
+     shot, then the hit lands. Transform/opacity only; at most 360 ms. */
+  var shotTimer = 0;
+  function attackFx(ev) {
+    var style = attackStyle(run.enemy ? run.enemy.id : ''), big = ev.kind !== 'hit' && ev.kind !== 'fizzle';
+    if (reduceMotion) return wait(0);
+    el.enemy.classList.remove('is-windup', 'is-lunge'); void el.enemy.offsetWidth;
+    el.enemy.classList.add('is-windup');
+    snd('windup', big ? 1 : 0);
+    return wait(150).then(function () {
+      el.enemy.classList.remove('is-windup');
+      snd(style, big ? 1 : 0);
+      if (style === 'charge') restart(el.enemy, 'is-lunge');
+      else if (style === 'slash') { el.slashFx.classList.toggle('is-big', big); restart(el.slashFx, 'is-on'); }
+      else {
+        var a = el.enemyArt.getBoundingClientRect(), b = el.heroAva.getBoundingClientRect(), o = el.battleScreen.getBoundingClientRect();
+        el.shotFx.style.left = (a.left + a.width / 2 - o.left) + 'px';
+        el.shotFx.style.top = (a.top + a.height / 2 - o.top) + 'px';
+        el.shotFx.style.setProperty('--dx', (b.left + b.width / 2 - a.left - a.width / 2) + 'px');
+        el.shotFx.style.setProperty('--dy', (b.top + b.height / 2 - a.top - a.height / 2) + 'px');
+        el.shotFx.setAttribute('data-kind', run.enemy ? run.enemy.id : '');
+        el.shotFx.classList.toggle('is-big', big);
+        restart(el.shotFx, 'is-on');
+        clearTimeout(shotTimer);
+        shotTimer = setTimeout(function () { el.shotFx.classList.remove('is-on'); }, 400);
+      }
+      if (big) restart(el.battleScreen, 'is-jolt');
+      return wait(style === 'shot' ? 210 : 170);
+    });
   }
 
   /* v1.5.0: a boss's second phase (or the red warden rising) */
@@ -774,7 +891,10 @@
       return;
     }
     renderBattle();
-    if (C.intent(run).kind === 'bolt') snd('boltWarn', 0, 260);
+    var nextKind = C.intent(run).kind;
+    if (nextKind === 'bolt') snd('boltWarn', 0, 260);
+    else if (nextKind !== 'hit') snd('warn', 0, 260);   // v2.0.0: a big hit is coming
+    if (log.feverEnd) toast(t('fever.end'));
   }
 
   function skillNope(id) {
@@ -803,7 +923,7 @@
     buzz([12, 30, 18]);
     if (log.unlocked) toast(t('toast.unlocked', { n: log.unlocked }));
     lastLog = esc(t('skill.' + id)) + (log.reflect ? ' · ' + esc(t('log.reflect', { n: log.reflect })) : '');
-    if (log.reflect) float('-' + log.reflect, 'hurt', 1);
+    if (log.reflect) mePop('-' + log.reflect, 'hurt');
     phaseFx(log);
     noteToast(log);
     persist();
@@ -1022,7 +1142,7 @@
     coachHide();
     music();
     if (r.won) sfx.win(); else sfx.lose();
-    track('run_end', { stage: r.stage, score: r.score, won: r.won, cleared: r.cleared, turns: run.turns, mode: run.mode, diff: run.diff });
+    track('run_end', { stage: r.stage, score: r.score, won: r.won, cleared: r.cleared, turns: run.turns, mode: run.mode, diff: run.diff, hero: run.hero || '' });
     var daily = run.mode === 'daily', practice = !!run.practice, isBest = false;
     /* Gold earned at clears goes to the bank, also after giving up. The first
        daily clear of the day banks double (a game rule, not an ad reward). */
@@ -1047,6 +1167,9 @@
     }
     save.bank += bank;
     r.banked = bank; r.doubled = doubled; r.isBest = isBest;
+    /* v2.0.0: deepest stage reached with each hero (practice runs too, since
+       they are played the same way; the tutorial has no hero) */
+    if (run.hero) { var reached = r.won ? run.lastStage : r.stage; if (reached > (save.heroBest[run.hero] || 0)) save.heroBest[run.hero] = reached; }
     bump('runs');
     bump('earned', bank);
     if (r.won && daily && !practice) bump('dailyWins');
@@ -1098,6 +1221,7 @@
     var head = run.practice ? t('card.practice', { day: run.day }) : daily ? t('card.daily', { day: run.day }) : t('card.adv') + ' · ' + t('diff.' + (run.diff || 'normal'));
     var big = r.won ? t('card.win') : t('card.lose', { n: r.stage, last: run.lastStage });
     var bits = [t('card.turns', { n: run.turns }), t('card.boss', { n: run.bossKills })];
+    if (run.hero) bits.unshift(t('hero.' + run.hero));   // v2.0.0
     if (daily && run.rule) bits.unshift(t('rule.' + run.rule));
     if (daily && !run.practice && r.won && streakNow() > 1) bits.push(t('daily.streak', { n: streakNow() }));
     var host = URL_HOME.replace(/^https:\/\//, '').replace(/\/$/, '');
@@ -1207,7 +1331,7 @@
     if (p.kind === 'daily' && p.day === today()) { track('seed_start', { kind: 'daily' }); startDaily(); return; }
     if (p.kind === 'daily') startPractice(p.day);
     else {
-      run = C.newRun(p.seed, { meta: save.meta, diff: save.diff, tree: save.tree });
+      run = C.newRun(p.seed, { meta: save.meta, diff: save.diff, tree: save.tree, hero: save.hero });
       save.run = run;
       persist();
       track('seed_start', { kind: 'seed', diff: run.diff });
@@ -1218,7 +1342,7 @@
   /* A past day's dungeon: same boards and rule, no tries used, nothing banked
      or recorded, and not kept for resuming. */
   function startPractice(day) {
-    run = C.newRun(C.dailySeed(day), { mode: 'daily', day: day });
+    run = C.newRun(C.dailySeed(day), { mode: 'daily', day: day, hero: save.hero });
     run.practice = true;
     track('seed_start', { kind: 'practice', rule: run.rule });
     track('stage_start', { stage: 1, boss: false, mode: 'practice' });
@@ -1403,6 +1527,7 @@
   /* ---------- v1.8.0: music and the one-hand layout ---------- */
   function musicWanted() {
     if (!save.sound || !save.bgm || document.hidden || !run || el.battleScreen.hidden || run.result || (el.tutSheet && !el.tutSheet.hidden)) return '';
+    if (run.fever > 0) return 'fever';   // v2.0.0
     return run.enemy && run.enemy.boss ? 'boss' : 'dungeon';
   }
   function music() {
@@ -1490,6 +1615,19 @@
       if (b) takeRelic(b.getAttribute('data-relic'));
     });
     el.dailyBtn.addEventListener('click', function () { audio(); startDaily(); });
+    el.heroRow.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-hero]');
+      if (b) setHero(b.getAttribute('data-hero'), false);
+    });
+    el.heroRow.addEventListener('keydown', function (ev) {
+      var step = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 0;
+      if (!step) return;
+      ev.preventDefault();
+      var i = C.HERO_IDS.indexOf(save.hero);
+      setHero(C.HERO_IDS[(i + step + C.HERO_IDS.length) % C.HERO_IDS.length], true);
+    });
+    document.addEventListener('pointerdown', unlockAudio, true);
+    document.addEventListener('keydown', unlockAudio, true);
     el.diffRow.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-diff]');
       if (b) setDiff(b.getAttribute('data-diff'), false);
@@ -1766,7 +1904,7 @@
   }
 
   /* test hook for tools/qa.mjs and tools/smoke-dom.mjs */
-  window.__md = { get run() { return run; }, get save() { return save; }, checkAch: checkAch, goals: function () { return C.nextGoals({ bank: save.bank, meta: save.meta, tree: save.tree, stats: save.stats, ach: save.ach }); },
+  window.__md = { get run() { return run; }, get save() { return save; }, checkAch: checkAch, attackStyle: attackStyle, goals: function () { return C.nextGoals({ bank: save.bank, meta: save.meta, tree: save.tree, stats: save.stats, ach: save.ach }); },
     get song() { return chip && chip.song || ''; },
     get surges() { return surges; },
     /* v1.8.1 QA: draw a stroke tile by tile without a finger */

@@ -163,6 +163,54 @@ for (const lang of ['ko', 'en']) {
   } else d.getElementById('homeBtn').click();
   if (d.getElementById('startScreen').hidden) fail('home did not show start');
 
+  // v2.0.0 heroes: three radios, pick persists and reaches the run
+  const heroRow = d.getElementById('heroRow');
+  const heroOpts = heroRow.querySelectorAll('[role="radio"][data-hero]');
+  if (heroOpts.length !== 3) fail('expected 3 hero options: ' + heroOpts.length);
+  if (heroRow.querySelector('[aria-checked="true"]').getAttribute('data-hero') !== 'knight') fail('default hero should be the knight');
+  if ([...heroOpts].some(o => !o.querySelector('svg'))) fail('every hero needs its SVG art');
+  heroRow.querySelector('[data-hero="rogue"]').click();
+  if (w.__md.save.hero !== 'rogue') fail('clicking the rogue should pick it: ' + w.__md.save.hero);
+  if (JSON.parse(w.localStorage.getItem('monomint.dungeon.v1')).hero !== 'rogue') fail('hero pick not saved');
+  const hl = d.getElementById('heroLine').textContent;
+  if (!hl || /[{}]|undefined|NaN/.test(hl) || !/1\.5/.test(hl)) fail('rogue line should mention ×1.5: ' + hl);
+  heroRow.querySelector('[data-hero="rogue"]').focus();
+  key(w, heroRow, 'ArrowRight');
+  if (w.__md.save.hero !== 'sage') fail('ArrowRight should pick the sage: ' + w.__md.save.hero);
+  key(w, heroRow, 'ArrowLeft');
+  if (w.__md.save.hero !== 'rogue') fail('ArrowLeft should go back to the rogue: ' + w.__md.save.hero);
+  d.getElementById('playBtn').click();
+  await settle(w, 20);
+  const hrun = w.__md.run;
+  if (hrun.hero !== 'rogue') fail('new run should carry the rogue: ' + hrun.hero);
+  if (d.getElementById('heroAva').getAttribute('data-hero') !== 'rogue' || !d.getElementById('heroAva').querySelector('svg')) fail('battle avatar should be the rogue art');
+  // combo chip and fever frame
+  hrun.combo = 2; hrun.fever = 0; hrun.enemy.hp = hrun.enemy.maxHp = 99999; hrun.hp = hrun.maxHp;
+  w.MonoMintI18n.setLang(lang);   // re-render
+  await settle(w, 10);
+  const cc = d.getElementById('comboChip');
+  if (!cc.classList.contains('is-on') || !/2/.test(cc.textContent) || /[{}]|undefined/.test(cc.textContent)) fail('combo chip should show 2: ' + cc.textContent);
+  hrun.fever = 2;
+  hrun.enemy.atk = 30;
+  w.__md.commit(w.MDCore.hintPath(hrun));
+  await settle(w, 60);
+  if (hrun.fever !== 1) fail('a fever turn should be spent: ' + hrun.fever);
+  if (!d.getElementById('boardWrap').classList.contains('is-fever') || !cc.classList.contains('is-fever')) fail('fever should light the board frame and the chip');
+  if (/[{}]|undefined/.test(cc.textContent)) fail('fever chip has a raw placeholder: ' + cc.textContent);
+  if (hrun.hp < hrun.maxHp && !d.getElementById('vignette').classList.contains('is-flash')) fail('taking damage should flash the vignette');
+  // low HP pulse
+  hrun.hp = Math.max(1, Math.floor(hrun.maxHp * 0.2)); hrun.enemy.atk = 1;
+  w.MonoMintI18n.setLang(lang);
+  await settle(w, 10);
+  if (!d.getElementById('battleScreen').classList.contains('is-low')) fail('low HP should mark the battle screen');
+  if (w.__md.attackStyle('slime') !== 'charge' || w.__md.attackStyle('vine') !== 'shot' || w.__md.attackStyle('bat') !== 'slash') fail('attack style mapping is wrong');
+  d.getElementById('giveUpBtn').click(); d.getElementById('giveUpBtn').click();
+  await settle(w, 20);
+  if ((w.__md.save.heroBest || {}).rogue !== 1) fail('the rogue best stage should be 1: ' + JSON.stringify(w.__md.save.heroBest));
+  d.getElementById('homeBtn').click();
+  heroRow.querySelector('[data-hero="knight"]').click();
+  if (!/1/.test(heroRow.querySelector('[data-hero="rogue"] .hero-best').textContent)) fail('rogue card should show its best stage');
+
   // daily dungeon: 5 stages, try counted, separate best
   const dailyBtn = d.getElementById('dailyBtn');
   if (!/3/.test(dailyBtn.textContent)) fail('daily button should show 3 tries: ' + dailyBtn.textContent);

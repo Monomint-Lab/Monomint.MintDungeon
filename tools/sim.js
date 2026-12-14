@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Mint Dungeon — balance simulation with a simple greedy bot.
-   Usage: node tools/sim.js [runs=200] [seedBase=1] [metaLevel=0] [mode=normal|daily] [diff=easy|normal|hard] [bosses=old|new] [rule=none|glass|surge|bounty|iron] [tree]
+   Usage: node tools/sim.js [runs=200] [seedBase=1] [metaLevel=0] [mode=normal|daily] [diff=easy|normal|hard] [bosses=old|new] [rule=none|glass|surge|bounty|iron] [tree] [hero=none|knight|rogue|sage]
    metaLevel sets every permanent upgrade to that level (0-10).
    The bot is not a strong player; it picks the best single-symbol stroke it
    can find (DFS, length ≤ 8) and uses skills by simple rules. Treat its
@@ -16,6 +16,7 @@ const DIFF = C.DIFFS.includes(process.argv[6]) ? process.argv[6] : 'normal';
 const BOSSES = ['old', 'new'].includes(process.argv[7]) ? process.argv[7] : '';
 const RULE = C.DAILY_RULES.concat('none').includes(process.argv[8]) ? process.argv[8] : 'none';   // v1.6.0: daily rule (daily mode)
 const TREE = process.argv[9] === 'tree' ? { strike: 3, barrier: 3, cleanse: 3 } : {};               // v1.6.0: full skill tree (normal mode)   // v1.5.0: force the boss set (default: seed coin flip)
+const HERO = C.HERO_IDS.includes(process.argv[10]) ? process.argv[10] : '';   // v2.0.0: hero (default: none, the v1.x rules)
 const META = Object.fromEntries(C.META.map(id => [id, META_LV]));
 const SECONDS_PER_TURN = 5; // rough human pace: look, drag, watch the enemy hit
 
@@ -98,7 +99,7 @@ let earnedTotal = 0;
 let wins = 0, turnsTotal = 0, scoreTotal = 0;
 const turnsToStage3 = [], turnsToStage5 = [];
 for (let k = 0; k < RUNS; k++) {
-  const run = C.newRun(BASE + k * 7919, { meta: META, mode: MODE, diff: DIFF, bosses: BOSSES, rule: RULE, day: 'sim', tree: TREE });
+  const run = C.newRun(BASE + k * 7919, { meta: META, mode: MODE, diff: DIFF, bosses: BOSSES, rule: RULE, day: 'sim', tree: TREE, hero: HERO });
   let guard = 0;
   while (run.phase !== 'over' && guard++ < 4000) {
     if (run.phase === 'battle') {
@@ -117,7 +118,7 @@ for (let k = 0; k < RUNS; k++) {
 
 const pct = n => (100 * n / RUNS).toFixed(1) + '%';
 const median = a => { const s = a.filter(x => x !== undefined).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
-console.log(`Mint Dungeon sim — ${RUNS} runs, core v${C.VERSION}, mode ${MODE}, difficulty ${DIFF}, permanent upgrades Lv ${META_LV}${BOSSES ? `, bosses ${BOSSES}` : ''}`);
+console.log(`Mint Dungeon sim — ${RUNS} runs, core v${C.VERSION}, mode ${MODE}, difficulty ${DIFF}, permanent upgrades Lv ${META_LV}${BOSSES ? `, bosses ${BOSSES}` : ''}${HERO ? `, hero ${HERO}` : ''}`);
 console.log(`died at stage (${LAST + 1} = cleared):`);
 for (let s = 1; s <= LAST + 1; s++) if (reached[s]) console.log(`  ${String(s).padStart(2)}: ${String(reached[s]).padStart(4)}  ${pct(reached[s])}`);
 console.log(`clear rate: ${pct(wins)}`);
