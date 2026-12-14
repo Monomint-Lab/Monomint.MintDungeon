@@ -437,3 +437,19 @@ button, .mm-btn, .offer, .skill, .diff-opt { touch-action: manipulation; }
 .panel { transition: transform .12s ease-out; }
 @media (max-width: 360px) { .tree-node { min-height: 104px; padding: 7px 5px 5px; } .tree-node b { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .skill.is-nope, .tree-node.is-got { animation: none; } .panel { transition: none; } }
+
+/* ---------- v1.7.0: result card, seed code ---------- */
+.share-card { width: 100%; max-width: 360px; margin: 4px auto 10px; border-radius: 12px; overflow: hidden; line-height: 0; }
+.share-card:empty { display: none; }
+.share-card svg { display: block; width: 100%; height: auto; }
+.start-more + .start-more { margin-top: 8px; }
+.seed-label { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 700; color: var(--ink); }
+.seed-input {
+  width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--line-2); background: rgba(255, 255, 255, .04); color: var(--ink);
+  font: 700 20px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .12em; text-transform: uppercase; text-align: center;
+}
+.seed-input:focus { border-color: var(--mint); outline: none; box-shadow: 0 0 0 2px rgba(56, 242, 199, .25); }
+.seed-info { min-height: 20px; margin: 8px 0 10px; font-size: 13px; color: var(--mint); }
+.seed-info.is-bad { color: #ff9b9b; }
+.seed-info:empty { min-height: 0; margin: 4px 0; }

@@ -1,4 +1,4 @@
-/* Mint Dungeon — core rules (v1.6.0)
+/* Mint Dungeon — core rules (v1.7.0)
    ---------------------------------------------------------------------------
    Pure game logic: no DOM, no timers, no storage. The page (game.js) and the
    Node tests (tests/core.test.js) both run this same file, so what the tests
@@ -18,7 +18,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '1.6.0';
+  var VERSION = '1.7.0';
   var W = 6, H = 6, N = W * H;
   var SYMBOLS = ['s', 'b', 'h', 'm', 'c'];
   var LAST_STAGE = 20;       // Phase 2b: stages 11-20 (v1.0-1.1 ended at 10)
@@ -85,6 +85,49 @@
      bounty: +50% gold from clears · iron: enemy HP +25%, enemy ATK −20% */
   var DAILY_RULES = ['glass', 'surge', 'bounty', 'iron'];
   function dailyRule(day) { return DAILY_RULES[fnv1a('rule:' + day) % DAILY_RULES.length]; }
+
+  /* ---------- v1.7.0: seed codes ----------
+     8 characters (Crockford base32, no I L O U), shown as XXXX-XXXX. The first
+     7 carry 33 bits: a kind bit (0 adventure seed, 1 daily date) and a 32-bit
+     number (the run seed, or days since 2020-01-01 for a daily). The 8th is a
+     check character so a typo is caught before a run starts. */
+  var CODE_ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  var DAY0 = Date.UTC(2020, 0, 1), DAY_MS = 86400000;
+  function dayNum(day) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ''));
+    if (!m) return -1;
+    var t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    var d = new Date(t);
+    if (d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) return -1;
+    return Math.round((t - DAY0) / DAY_MS);
+  }
+  function dayFrom(n) { return new Date(DAY0 + n * DAY_MS).toISOString().slice(0, 10); }
+  function packCode(kind, n) {
+    var v = kind * 4294967296 + (n >>> 0), body = '';
+    for (var i = 0; i < 7; i++) { body = CODE_ABC[v % 32] + body; v = Math.floor(v / 32); }
+    var all = body + CODE_ABC[fnv1a('code:' + body) % 32];
+    return all.slice(0, 4) + '-' + all.slice(4);
+  }
+  /* seedCode(seed) for an adventure, seedCode(0, '2026-12-13') for a daily */
+  function seedCode(seed, day) {
+    if (day) { var n = dayNum(day); return n < 0 ? '' : packCode(1, n); }
+    return (seed >>> 0) ? packCode(0, seed) : '';
+  }
+  function runCode(run) { return !run ? '' : run.mode === 'daily' ? seedCode(0, run.day) : seedCode(run.seed); }
+  /* → {kind: 'seed', seed} or {kind: 'daily', day}, or null for a bad code.
+     Takes lower case, spaces and dashes; O reads as 0 and I/L as 1. */
+  function parseCode(text) {
+    var c = String(text || '').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+    if (!/^[0-9A-HJKMNP-TV-Z]{8}$/.test(c)) return null;
+    var body = c.slice(0, 7);
+    if (CODE_ABC[fnv1a('code:' + body) % 32] !== c[7]) return null;
+    var v = 0;
+    for (var i = 0; i < 7; i++) v = v * 32 + CODE_ABC.indexOf(body[i]);
+    var kind = Math.floor(v / 4294967296), n = v % 4294967296;
+    if (kind === 0) return n ? { kind: 'seed', seed: n } : null;
+    if (kind === 1) return n < 36600 ? { kind: 'daily', day: dayFrom(n) } : null;
+    return null;
+  }
 
   /* ---------- seeded random ---------- */
 
@@ -913,6 +956,7 @@
     DAILY_RULES: DAILY_RULES, dailyRule: dailyRule,
     RELICS: RELICS, RELIC_STAGES: RELIC_STAGES, hasRelic: hasRelic, pickRelic: pickRelic,
     skillCost: skillCost, dailySeed: dailySeed, upgradeRun: upgradeRun,
+    seedCode: seedCode, runCode: runCode, parseCode: parseCode, dayNum: dayNum,
     fnv1a: fnv1a, Rng: Rng, stageRng: stageRng,
     lengthMult: lengthMult, groupMult: groupMult,
     adjacent: adjacent, findLines: findLines, hasMove: hasMove, collapse: collapse,

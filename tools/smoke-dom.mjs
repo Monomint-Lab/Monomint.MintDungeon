@@ -36,13 +36,13 @@ class Local extends ResourceLoader {
   }
 }
 
-async function open(file, lang, seed) {
+async function open(file, lang, seed, query) {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', e => errors.push(String(e.message || e)));
   vc.on('error', e => errors.push(String(e)));
   const dom = new JSDOM(fs.readFileSync(path.join(ROOT, file), 'utf8'), {
-    url: `http://localhost/${file}?lang=${lang}`, runScripts: 'dangerously', resources: new Local(),
+    url: `http://localhost/${file}?lang=${lang}${query || ''}`, runScripts: 'dangerously', resources: new Local(),
     pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       w.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
@@ -475,6 +475,63 @@ for (const lang of ['ko', 'en']) {
   errors.forEach(e => fail('script error: ' + e));
 }
 
+for (const lang of ['ko', 'en']) {
+  console.log('v1.7.0 seed code, result card, practice ' + lang);
+  const C = require(path.join(ROOT, 'core.js'));
+  const code = C.seedCode(123456789);
+  const { d, w, errors } = await open('index.html', lang, { v: 3, run: null, best: null, sound: false, bank: 0, tut: true }, '&code=' + code.toLowerCase());
+  let copied = '';
+  Object.defineProperty(w.navigator, 'clipboard', { configurable: true, value: { writeText: t => { copied = t; return Promise.resolve(); } } });
+  const $ = id => d.getElementById(id);
+  const type = v => { $('seedInput').value = v; $('seedInput').dispatchEvent(new w.Event('input', { bubbles: true })); };
+  if ($('seedSheet').hidden) fail('?code= should open the seed sheet');
+  if ($('seedGo').disabled) fail('a good code from the link should enable start');
+  if (w.__md.run) fail('a link should not start a run by itself');
+  type('ABCD-EFGH');
+  if (!$('seedGo').disabled || !$('seedInfo').classList.contains('is-bad')) fail('a bad code should be refused');
+  type(C.seedCode(0, '2099-01-01'));
+  if (!$('seedGo').disabled) fail('a future daily code should be refused');
+  type(code);
+  $('seedGo').click(); await settle(w, 20);
+  const run = w.__md.run;
+  if (!run || run.seed !== 123456789 || run.mode !== 'normal') fail('seed run should start on the code seed');
+  if (w.__md.save.run !== run) fail('seed run should be saved for resume');
+  if (!$('seedSheet').hidden) fail('seed sheet should close on start');
+  $('giveUpBtn').click(); $('giveUpBtn').click(); await settle(w, 20);
+  if ($('resultSheet').hidden) fail('result should open after giving up');
+  const svg = $('shareCard').querySelector('svg');
+  if (!svg) fail('result card missing');
+  else {
+    if (!svg.textContent.includes(code)) fail('result card should show the seed code');
+    if ([...svg.querySelectorAll('text')].some(x => /[{}]/.test(x.textContent))) fail('result card has a raw placeholder');
+  }
+  $('copyBtn').click(); await settle(w, 20);
+  if (!copied.includes(code) || !copied.includes('?code=' + code)) fail('copied text should carry the code and link: ' + copied);
+  $('shareBtn').click(); await settle(w, 20);   // no share sheet in jsdom: falls back to a copy
+  if (!copied.includes(code)) fail('share should fall back to a copy');
+  // practice: a past day's daily
+  $('homeBtn').click(); await settle(w, 20);
+  const tries = w.__md.save.daily.tries, bank = w.__md.save.bank;
+  $('seedBtn').click(); await settle(w, 40);
+  if ($('seedSheet').hidden) fail('seed button should open the sheet');
+  type(C.seedCode(0, '2026-01-05'));
+  if ($('seedGo').disabled) fail('a past daily code should be playable');
+  key(w, $('seedInput'), 'Enter'); await settle(w, 20);
+  const pr = w.__md.run;
+  if (!pr || pr.mode !== 'daily' || !pr.practice || pr.day !== '2026-01-05') fail('past daily code should start a practice run');
+  if (pr && pr.rule !== C.dailyRule('2026-01-05')) fail('practice should use that day\'s rule');
+  if (w.__md.save.drun) fail('practice should not take the daily slot');
+  if (w.__md.save.daily.tries !== tries) fail('practice should not use a daily try');
+  if (!$('dailyTag').textContent.includes('2026-01-05')) fail('battle tag should name the practice day');
+  $('giveUpBtn').click(); $('giveUpBtn').click(); await settle(w, 20);
+  if (w.__md.save.bank !== bank) fail('practice should bank nothing');
+  if ($('againBtn').disabled) fail('practice can always go again');
+  const svg2 = $('shareCard').querySelector('svg');
+  if (!svg2 || !svg2.textContent.includes(C.seedCode(0, '2026-01-05'))) fail('practice card should carry the daily code');
+  $('againBtn').click(); await settle(w, 20);
+  if (!w.__md.run.practice || w.__md.run === pr) fail('again should start the same practice afresh');
+  errors.forEach(e => fail('script error: ' + e));
+}
 for (const lang of ['ko', 'en']) {
   console.log('guide.html ' + lang);
   const { d, errors } = await open('guide.html', lang);

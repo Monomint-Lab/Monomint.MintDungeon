@@ -1,4 +1,4 @@
-/* 민트 던전 — UI, input, sound, save. v1.6.0
+/* 민트 던전 — UI, input, sound, save. v1.7.0
    Rules live in core.js (window.MDCore); this file only shows them.
    Storage: localStorage only (monomint.dungeon.v1). No server, no login. */
 (function () {
@@ -276,7 +276,8 @@
      'resultBest', 'againBtn', 'copyBtn', 'homeBtn', 'toast', 'soundBtn',
      'coach', 'coachStep', 'coachText', 'coachSkip', 'hintLine', 'firstLine',
      'achBtn', 'achSheet', 'achList', 'achCount', 'achClose',
-     'dailyRule', 'hintCleanse', 'metaHint'].forEach(function (id) { el[id] = $(id); });
+     'dailyRule', 'hintCleanse', 'metaHint',
+     'seedBtn', 'seedSheet', 'seedInput', 'seedInfo', 'seedGo', 'seedCur', 'seedClose', 'shareCard', 'shareBtn', 'cardBtn'].forEach(function (id) { el[id] = $(id); });
     el.metaTabs = Array.prototype.slice.call(document.querySelectorAll('[data-tab]'));
     el.enemy = document.querySelector('.enemy');
     el.me = document.querySelector('.me');
@@ -440,7 +441,7 @@
     el.stageTag.textContent = t('hud.stage', { n: run.stage, last: run.lastStage });
     el.bossTag.hidden = !e.boss;
     el.dailyTag.hidden = run.mode !== 'daily';
-    el.dailyTag.textContent = t('daily.tag') + (run.rule ? ' · ' + t('rule.' + run.rule) : '');
+    el.dailyTag.textContent = (run.practice ? t('daily.practiceTag', { day: run.day }) : t('daily.tag')) + (run.rule ? ' · ' + t('rule.' + run.rule) : '');
     el.diffTag.hidden = !run.diff || run.diff === 'normal';
     el.diffTag.textContent = t('diff.' + (run.diff || 'normal'));
     el.diffTag.classList.toggle('is-hard', run.diff === 'hard');
@@ -939,11 +940,12 @@
     coachHide();
     if (r.won) sfx.win(); else sfx.lose();
     track('run_end', { stage: r.stage, score: r.score, won: r.won, cleared: r.cleared, turns: run.turns, mode: run.mode, diff: run.diff });
-    var daily = run.mode === 'daily', isBest;
+    var daily = run.mode === 'daily', practice = !!run.practice, isBest = false;
     /* Gold earned at clears goes to the bank, also after giving up. The first
        daily clear of the day banks double (a game rule, not an ad reward). */
-    var bank = r.earned || 0, doubled = false;
-    if (daily) {
+    var bank = practice ? 0 : r.earned || 0, doubled = false;
+    if (practice) { /* v1.7.0: a past day's dungeon from a seed code is practice only */ }
+    else if (daily) {
       rollDay();
       isBest = r.score > save.daily.best;
       if (isBest) save.daily.best = r.score;
@@ -964,13 +966,14 @@
     r.banked = bank; r.doubled = doubled; r.isBest = isBest;
     bump('runs');
     bump('earned', bank);
-    if (r.won && daily) bump('dailyWins');
+    if (r.won && daily && !practice) bump('dailyWins');
     if (r.won && !daily) { bump('wins'); if (run.diff === 'hard') bump('winsHard'); }
     persist();
     checkAch(false);
     renderBattle();
     finishText();
     el.newBest.hidden = !isBest;
+    drawCard();
     el.resultSheet.hidden = false;
     setTimeout(function () { (el.againBtn.disabled ? el.homeBtn : el.againBtn).focus(); }, 30);
   }
@@ -987,15 +990,157 @@
 
   function copyResult() {
     var r = run && run.result; if (!r) return;
-    var text = run.mode === 'daily'
-      ? t(r.won ? 'result.shareDailyWin' : 'result.shareDaily', { day: run.day, stage: r.stage, score: r.score, url: URL_HOME,
-          rule: run.rule ? t('rule.' + run.rule) : '-' }) + (r.won && streakNow() > 1 ? ' ' + t('result.shareStreak', { n: streakNow() }) : '')
-      : r.won ? t('result.shareWin', { score: r.score, url: URL_HOME }) : t('result.share', { stage: r.stage, score: r.score, url: URL_HOME });
+    var text = shareText();
     var done = function () { toast(t('result.copied')); track('share_result', { method: 'copy', stage: r.stage, score: r.score }); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
     } else { fallbackCopy(text); done(); }
   }
+  /* v1.7.0: the result line carries the run's seed code and a link that opens it */
+  function shareUrl() { var code = C.runCode(run); return code ? URL_HOME + '?code=' + code : URL_HOME; }
+  function shareText() {
+    var r = run.result, url = shareUrl(), code = C.runCode(run);
+    var text = run.mode === 'daily'
+      ? t(r.won ? 'result.shareDailyWin' : 'result.shareDaily', { day: run.day, stage: r.stage, score: r.score, url: url,
+          rule: run.rule ? t('rule.' + run.rule) : '-' }) + (r.won && !run.practice && streakNow() > 1 ? ' ' + t('result.shareStreak', { n: streakNow() }) : '')
+      : r.won ? t('result.shareWin', { score: r.score, url: url }) : t('result.share', { stage: r.stage, score: r.score, url: url });
+    return code ? text + '\n' + t('result.codeLine', { code: code }) : text;
+  }
+
+  /* ---------- v1.7.0: result card (inline SVG, drawn from the run) ---------- */
+  function xml(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function cardSvg() {
+    var r = run.result, daily = run.mode === 'daily', code = C.runCode(run);
+    var head = run.practice ? t('card.practice', { day: run.day }) : daily ? t('card.daily', { day: run.day }) : t('card.adv') + ' · ' + t('diff.' + (run.diff || 'normal'));
+    var big = r.won ? t('card.win') : t('card.lose', { n: r.stage, last: run.lastStage });
+    var bits = [t('card.turns', { n: run.turns }), t('card.boss', { n: run.bossKills })];
+    if (daily && run.rule) bits.unshift(t('rule.' + run.rule));
+    if (daily && !run.practice && r.won && streakNow() > 1) bits.push(t('daily.streak', { n: streakNow() }));
+    var host = URL_HOME.replace(/^https:\/\//, '').replace(/\/$/, '');
+    var tiles = '';
+    ['s', 'b', 'h', 'm', 'c'].forEach(function (k, i) {
+      tiles += '<rect x="' + (436 + i * 30) + '" y="40" width="24" height="24" rx="6" class="k-' + k + '"/>';
+    });
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 315" width="1200" height="630" role="img" aria-label="' + xml(head + ' · ' + big + ' · ' + t('result.score', { n: r.score })) + '">' +
+      '<style>text{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",sans-serif}' +
+      '.k-s{fill:#e86a6a}.k-b{fill:#6aa7e8}.k-h{fill:#7ed6a1}.k-m{fill:#a98ae8}.k-c{fill:#e8c46a}</style>' +
+      '<rect width="600" height="315" rx="24" fill="#0f2b28"/>' +
+      '<rect x="12" y="12" width="576" height="291" rx="16" fill="none" stroke="#38f2c7" stroke-opacity=".45" stroke-width="2"/>' +
+      tiles +
+      '<text x="40" y="58" fill="#38f2c7" font-size="15" font-weight="700" letter-spacing="2">MINT DUNGEON</text>' +
+      '<text x="40" y="96" fill="#d9f5ec" font-size="20" font-weight="600">' + xml(head) + '</text>' +
+      '<text x="40" y="160" fill="#ffffff" font-size="52" font-weight="800">' + xml(big) + '</text>' +
+      '<text x="40" y="204" fill="#38f2c7" font-size="28" font-weight="700">' + xml(t('result.score', { n: r.score })) + '</text>' +
+      '<text x="40" y="236" fill="#b7d9cf" font-size="16">' + xml(bits.join(' · ')) + '</text>' +
+      (code ? '<text x="40" y="279" fill="#ffffff" font-size="18" font-weight="700" letter-spacing="1">' + xml(t('card.code', { code: code })) + '</text>' : '') +
+      '<text x="560" y="279" fill="#7fa89c" font-size="13" text-anchor="end">' + xml(host) + '</text>' +
+      '</svg>';
+  }
+  function drawCard() { if (el.shareCard && run && run.result) el.shareCard.innerHTML = cardSvg(); }
+  /* PNG via canvas where the browser has one; the SVG file otherwise */
+  function cardBlob(cb) {
+    var svg = cardSvg(), svgBlob = new Blob([svg], { type: 'image/svg+xml' });
+    var cv = document.createElement('canvas');
+    if (!window.Image || typeof cv.toBlob !== 'function' || /jsdom/i.test(navigator.userAgent || '')) { cb(svgBlob, 'svg'); return; }
+    var img = new Image();
+    img.onload = function () {
+      cv.width = 1200; cv.height = 630;
+      var g = cv.getContext('2d');
+      if (!g) { cb(svgBlob, 'svg'); return; }
+      g.drawImage(img, 0, 0, 1200, 630);
+      cv.toBlob(function (b) { cb(b || svgBlob, b ? 'png' : 'svg'); }, 'image/png');
+    };
+    img.onerror = function () { cb(svgBlob, 'svg'); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function cardName(ext) { return 'mint-dungeon-' + (run.mode === 'daily' ? run.day : C.runCode(run) || 'run') + '.' + ext; }
+  function saveCard() {
+    if (!run || !run.result) return;
+    cardBlob(function (blob, ext) {
+      var a = document.createElement('a'), url = URL.createObjectURL(blob);
+      a.href = url; a.download = cardName(ext);
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      toast(t('result.cardSaved'));
+      track('share_result', { method: 'card_' + ext, stage: run.result.stage, score: run.result.score });
+    });
+  }
+  /* The phone's share sheet with the card image where it takes files, the
+     text and link where it doesn't, and a copy where there is no share sheet. */
+  function shareResult() {
+    var r = run && run.result; if (!r) return;
+    if (!navigator.share) { copyResult(); return; }
+    var data = { title: t('doc.title'), text: shareText(), url: shareUrl() };
+    data.text = data.text.replace(data.url, '').replace(/\s+\n/, '\n').trim();
+    var go = function (d, method) {
+      navigator.share(d).then(function () { track('share_result', { method: method, stage: r.stage, score: r.score }); }, function () {});
+    };
+    cardBlob(function (blob, ext) {
+      var file = null;
+      try { file = new File([blob], cardName(ext), { type: blob.type }); } catch (e) { file = null; }
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) go({ files: [file], text: data.text + '\n' + data.url }, 'share_card');
+      else go(data, 'share');
+    });
+  }
+
+  /* ---------- v1.7.0: seed codes ---------- */
+  var seedPick = null;
+  function openSeed(code) {
+    el.seedInput.value = code || '';
+    el.seedCur.textContent = save.run ? t('seed.cur', { code: C.runCode(save.run) }) : '';
+    seedCheck();
+    el.seedSheet.hidden = false;
+    setTimeout(function () { el.seedInput.focus(); }, 30);
+  }
+  function seedCheck() {
+    var raw = el.seedInput.value.trim(), p = raw ? C.parseCode(raw) : null, msg = '';
+    seedPick = null;
+    if (raw && !p) msg = t('seed.bad');
+    else if (p && p.kind === 'seed') {
+      seedPick = p;
+      msg = t('seed.adv', { diff: t('diff.' + save.diff) }) + (save.run ? t('seed.advLose') : '');
+    } else if (p && p.kind === 'daily') {
+      var day = today(), rule = ruleText(C.dailyRule(p.day));
+      if (p.day > day) msg = t('seed.future');
+      else {
+        seedPick = p;
+        msg = p.day === day ? t('seed.today', { day: p.day, rule: rule, n: dailyLeft(), max: DAILY_TRIES }) : t('seed.past', { day: p.day, rule: rule });
+      }
+    }
+    el.seedInfo.textContent = msg;
+    el.seedInfo.classList.toggle('is-bad', !!raw && !seedPick);
+    el.seedGo.disabled = !seedPick;
+  }
+  function seedGo() {
+    var p = seedPick; if (!p) return;
+    if (p.kind === 'seed' && save.run) {
+      var now = Date.now();
+      if (now - armed.newRun > 3000) { armed.newRun = now; toast(t('start.confirmNew')); return; }
+      armed.newRun = 0;
+    }
+    audio();
+    el.seedSheet.hidden = true;
+    if (p.kind === 'daily' && p.day === today()) { track('seed_start', { kind: 'daily' }); startDaily(); return; }
+    if (p.kind === 'daily') startPractice(p.day);
+    else {
+      run = C.newRun(p.seed, { meta: save.meta, diff: save.diff, tree: save.tree });
+      save.run = run;
+      persist();
+      track('seed_start', { kind: 'seed', diff: run.diff });
+      track('stage_start', { stage: 1, boss: false, mode: 'normal', diff: run.diff });
+      clearPath(); lastLog = ''; showBattle();
+    }
+  }
+  /* A past day's dungeon: same boards and rule, no tries used, nothing banked
+     or recorded, and not kept for resuming. */
+  function startPractice(day) {
+    run = C.newRun(C.dailySeed(day), { mode: 'daily', day: day });
+    run.practice = true;
+    track('seed_start', { kind: 'practice', rule: run.rule });
+    track('stage_start', { stage: 1, boss: false, mode: 'practice' });
+    clearPath(); lastLog = ''; showBattle();
+  }
+
   function fallbackCopy(text) {
     var ta = document.createElement('textarea');
     ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
@@ -1141,7 +1286,7 @@
     else if (k === 'Backspace') { ev.preventDefault(); path.pop(); if (!path.length) tapMode = false; paintPath(); renderPreview(); }
   }
   function onGlobalKey(ev) {
-    if (ev.key === 'Escape' && (!el.metaSheet.hidden || !el.codexSheet.hidden || !el.achSheet.hidden)) { closeSheets(); return; }
+    if (ev.key === 'Escape' && (!el.metaSheet.hidden || !el.codexSheet.hidden || !el.achSheet.hidden || !el.seedSheet.hidden)) { closeSheets(); return; }
     if (!run || el.battleScreen.hidden || !el.clearSheet.hidden || !el.resultSheet.hidden || !el.relicSheet.hidden) return;
     if (ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName)) return;
     if (ev.key === '1') castSkill('strike');
@@ -1239,7 +1384,7 @@
       });
     });
     /* v1.6.0: on a phone, drag a sheet's top edge down to close it */
-    ['metaSheet', 'codexSheet', 'achSheet'].forEach(function (id) {
+    ['metaSheet', 'codexSheet', 'achSheet', 'seedSheet'].forEach(function (id) {
       var panel = el[id].querySelector('.panel'), y0 = null, dy = 0;
       panel.addEventListener('pointerdown', function (ev) {
         if (ev.pointerType !== 'touch' || panel.scrollTop > 0) return;
@@ -1266,10 +1411,18 @@
     el.achClose.addEventListener('click', closeSheets);
     el.againBtn.addEventListener('click', function () {
       el.resultSheet.hidden = true;
-      if (run && run.mode === 'daily') startDaily(); else startRun(true);
+      if (run && run.practice) startPractice(run.day);
+      else if (run && run.mode === 'daily') startDaily(); else startRun(true);
     });
     el.homeBtn.addEventListener('click', function () { el.resultSheet.hidden = true; run = null; showStart(); });
     el.copyBtn.addEventListener('click', copyResult);
+    el.shareBtn.addEventListener('click', shareResult);
+    el.cardBtn.addEventListener('click', saveCard);
+    el.seedBtn.addEventListener('click', function () { openSeed(''); });
+    el.seedInput.addEventListener('input', seedCheck);
+    el.seedInput.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); seedGo(); } });
+    el.seedGo.addEventListener('click', seedGo);
+    el.seedClose.addEventListener('click', closeSheets);
     el.soundBtn.addEventListener('click', function () { save.sound = !save.sound; persist(); paintSound(); if (save.sound) snd('tap'); });
     window.addEventListener('resize', function () { geo = null; if (run && !el.battleScreen.hidden) paintPath(); });
 
@@ -1280,12 +1433,13 @@
         if (coach) coachShow(coach);
         if (!el.clearSheet.hidden) openClear(run._lastGain || 0);
         if (!el.relicSheet.hidden) openRelic();
-        if (!el.resultSheet.hidden) finishText();
+        if (!el.resultSheet.hidden) { finishText(); drawCard(); }
       } else {
         renderStart();
         if (!el.metaSheet.hidden) openMeta();
         if (!el.codexSheet.hidden) openCodex();
         if (!el.achSheet.hidden) openAch();
+        if (!el.seedSheet.hidden) seedCheck();
       }
     });
 
@@ -1296,6 +1450,10 @@
     persist();
     showStart();
     track('app_start', { lang: I ? I.lang : 'ko', resume: !!save.run });
+    /* v1.7.0: a shared link (?code=XXXX-XXXX) opens the seed sheet with the code
+       filled in; nothing starts until the player taps. */
+    var q = /[?&]code=([^&#]*)/.exec(location.search || '');
+    if (q) { var qc = ''; try { qc = decodeURIComponent(q[1]); } catch (e) { qc = q[1]; } openSeed(qc.slice(0, 12)); track('seed_link', { ok: !!seedPick }); }
   }
 
   /* ---------- first-run guide (v1.4.0) ----------
@@ -1347,8 +1505,9 @@
   }
 
   function closeSheets() {
-    var back = !el.metaSheet.hidden ? el.metaBtn : !el.achSheet.hidden ? el.achBtn : el.codexBtn;
+    var back = !el.metaSheet.hidden ? el.metaBtn : !el.achSheet.hidden ? el.achBtn : !el.seedSheet.hidden ? el.seedBtn : el.codexBtn;
     el.metaSheet.hidden = true;
+    el.seedSheet.hidden = true;
     el.codexSheet.hidden = true;
     el.achSheet.hidden = true;
     renderStart();
@@ -1357,13 +1516,17 @@
 
   function finishText() {
     var r = run.result, daily = run.mode === 'daily';
-    el.resultTitle.textContent = r.won ? t(daily ? 'result.dailyWin' : 'result.win') : t('result.lose', { n: r.stage });
+    el.resultTitle.textContent = r.won ? t(run.practice ? 'result.practiceWin' : daily ? 'result.dailyWin' : 'result.win') : t('result.lose', { n: r.stage });
     el.resultScore.textContent = t('result.score', { n: r.score });
     el.resultDetail.textContent = t('result.detail', { cleared: r.cleared, boss: run.bossKills, turns: run.turns }) +
-      (daily ? (run.rule ? ' · ' + t('rule.' + run.rule) : '') + (r.won && streakNow() ? ' · ' + t('daily.streak', { n: streakNow() }) : '')
+      (daily ? (run.rule ? ' · ' + t('rule.' + run.rule) : '') + (r.won && !run.practice && streakNow() ? ' · ' + t('daily.streak', { n: streakNow() }) : '')
         : ' · ' + t('result.diff', { name: t('diff.' + (run.diff || 'normal')) }));
-    el.resultBank.textContent = t(r.doubled ? 'result.bankDouble' : 'result.bank', { n: r.banked || 0, total: save.bank });
-    if (daily) {
+    el.resultBank.textContent = run.practice ? t('result.practice') : t(r.doubled ? 'result.bankDouble' : 'result.bank', { n: r.banked || 0, total: save.bank });
+    if (run.practice) {
+      el.resultBest.textContent = '';
+      el.againBtn.textContent = t('result.againPractice');
+      el.againBtn.disabled = false;
+    } else if (daily) {
       var left = dailyLeft();
       el.resultBest.textContent = t('daily.bestLeft', { score: save.daily.best, n: left, max: DAILY_TRIES });
       el.againBtn.textContent = left > 0 ? t('result.againDaily', { n: left }) : t('daily.none');
