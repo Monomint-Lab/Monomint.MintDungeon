@@ -12,6 +12,8 @@ npm run release               # 테스트 + 스모크 + 위 빌드를 한 번에
 node tools/shots.mjs          # → dist/shots/*.png  (Playwright + Chromium 필요, tools/qa.mjs와 같은 조건)
 ```
 
+**컴퓨터에 Node가 없을 때** — GitHub 저장소의 **Actions → itch.io build** 에서 가장 최근 실행을 열고, 아래 **Artifacts**의 `mint-dungeon-itch-v<버전>`을 내려받으면 위와 같은 ZIP·릴리스 노트·`SHA256SUMS`가 들어 있습니다(30일 보관). 게임 파일이 바뀐 커밋이 `main`에 들어갈 때마다 자동으로 만들어지고, 같은 화면의 **Run workflow** 버튼으로 바로 다시 만들 수도 있습니다. 내려받은 묶음 안의 `.zip` 파일 하나만 itch.io에 올리면 됩니다.
+
 `tools/shots.mjs`는 로컬 서버에서만 돌고, 바깥으로 나가는 요청(GA4·애드센스)은 모두 막습니다. 그래서 스크린샷을 찍어도 방문 통계가 생기지 않습니다.
 
 ## 2. 프로젝트 설정 (Create new project)
