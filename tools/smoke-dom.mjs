@@ -203,6 +203,12 @@ for (const lang of ['ko', 'en']) {
   if (!d.getElementById('boardWrap').classList.contains('is-fever') || !cc.classList.contains('is-fever')) fail('fever should light the board frame and the chip');
   if (/[{}]|undefined/.test(cc.textContent)) fail('fever chip has a raw placeholder: ' + cc.textContent);
   if (hrun.hp < hrun.maxHp && !d.getElementById('vignette').classList.contains('is-flash')) fail('taking damage should flash the vignette');
+  /* v2.0.2: this smoke runs with reduced motion on (matchMedia stub), like an
+     Android phone with "Remove animations": the hit must still show */
+  if (!d.querySelector('#floats .float')) fail('reduced motion must still show the damage number');
+  if (!/\bis-hit[23]?\b/.test(d.querySelector('.enemy').className)) fail('reduced motion must still flash the enemy on a hit');
+  if (hrun.hp < hrun.maxHp && !d.querySelector('#mePops .me-pop')) fail('reduced motion must still pop the damage taken');
+  if (hrun.hp < hrun.maxHp && !/is-knock/.test(d.getElementById('heroAva').className)) fail('reduced motion must still knock the hero (softly)');
   // low HP pulse
   hrun.hp = Math.max(1, Math.floor(hrun.maxHp * 0.2)); hrun.enemy.atk = 1;
   w.MonoMintI18n.setLang(lang);
@@ -693,6 +699,23 @@ function lockedAudio(w) {
   fire('click', true);
   await settle(w, 10);
   if (!w.__md.audioUnlocked) fail('the next tap should unlock it again');
+  // v2.0.2: a sound asked for while the context sleeps waits for resume(), then plays
+  w.__ctx.state = 'suspended';
+  let plays = 0; const mk = w.__ctx.createOscillator; w.__ctx.createOscillator = function () { plays++; return mk.apply(this, arguments); };
+  w.__md.snd('coin');
+  if (w.__md.heldSounds !== 1 || plays) fail('a sound in a sleeping context should wait: held ' + w.__md.heldSounds + ', played ' + plays);
+  for (let k = 0; k < 6; k++) w.__md.snd('coin');
+  if (w.__md.heldSounds > 4) fail('at most 4 sounds wait: ' + w.__md.heldSounds);
+  w.__ctx.state = 'running';
+  w.__md.snd('mana');   // a later call in a running context still plays
+  await settle(w, 10);
+  if (!plays) fail('waiting sounds should play once the context runs');
+  // touchstart is listened to (iOS gesture)
+  w.__ctx.state = 'interrupted';
+  d.dispatchEvent(new w.Event('visibilitychange'));
+  fire('touchstart', true);
+  await settle(w, 10);
+  if (!w.__md.audioUnlocked) fail('touchstart should unlock the audio too');
   errors.forEach(e => fail('script error: ' + e));
 }
 for (const lang of ['ko', 'en']) {

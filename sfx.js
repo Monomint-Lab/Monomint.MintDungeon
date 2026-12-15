@@ -1,4 +1,4 @@
-/* Mint Dungeon — chiptune sound effects (v2.0.1)
+/* Mint Dungeon — chiptune sound effects (v2.0.2)
    ---------------------------------------------------------------------------
    Every sound is made on the spot with Web Audio: pulse waves (12.5%, 25%,
    50% duty, the classic 8-bit timbres), a triangle bass and a noise channel.
@@ -20,6 +20,7 @@
   var BGM_LEVEL = 0.32;     // music sits under the effects
   var BGM_VOICES = 8;
   var PENTA = [0, 2, 4, 7, 9];
+  var MAJOR = [0, 4, 7, 9, 11];   // v2.0.2: a brighter, fanfare-like run
 
   function hz(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
   function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
@@ -78,7 +79,7 @@
   Synth.prototype.note = function (o) {
     var bgm = !!o.bgm;
     if (bgm ? this.musicActive >= BGM_VOICES : this.active >= MAX_VOICES) return false;
-    var ctx = this.ctx, t0 = ctx.currentTime + (o.at || 0), d = clamp(o.d || 0.1, 0.01, 2);
+    var ctx = this.ctx, t0 = ctx.currentTime + (this.base || 0) + (o.at || 0), d = clamp(o.d || 0.1, 0.01, 2);
     var vol = clamp(o.v == null ? 0.08 : o.v, 0.001, 0.3);
     var freq = o.f || hz(o.n == null ? 69 : o.n);
     var src;
@@ -125,10 +126,13 @@
 
   /* ---------- the sounds ---------- */
   var SOUNDS = {
-    /* tile added to the stroke: climbs a pentatonic scale, so a long stroke sings */
+    /* tile added to the stroke: a short plucked step up a major scale with a
+       blade tick, so a long stroke builds like a run-up (v2.0.2: less of a
+       puzzle chime) */
     link: function (s, n) {
       n = clamp(n | 0 || 1, 1, 20) - 1;
-      s.note({ w: 'p25', n: 67 + Math.floor(n / 5) * 12 + PENTA[n % 5], d: 0.06, v: 0.05 });
+      s.note({ w: 'sq', n: 62 + Math.min(2, Math.floor(n / 5)) * 12 + MAJOR[n % 5], d: 0.05, v: 0.04, lp: 3200 });
+      s.note({ w: 'noise', f: 5000, d: 0.02, v: 0.015, short: true, hp: 5000 });
     },
     unlink: function (s) { s.note({ w: 'p12', n: 62, d: 0.04, v: 0.035, slide: -3 }); },
     /* stroke released: an up-arpeggio, longer and higher for longer strokes */
@@ -137,13 +141,14 @@
       var root = 60 + Math.min(12, (n - 3) * 2), notes = [root, root + 4, root + 7];
       if (n >= 6) notes.push(root + 12);
       if (n >= 9) notes.push(root + 16);
-      s.seq('p25', notes, 0.035, 0.07, 0.05);
-      s.note({ w: 'noise', f: 2600, d: 0.05, v: 0.03, hp: 3000 });
+      s.seq('sq', notes, 0.03, 0.07, 0.045);
+      s.note({ w: 'noise', f: 2600, d: 0.12, v: 0.045, hp: 2200, slide: 12 });   // v2.0.2: a sword swish
     },
     chain: function (s, k) {
       k = clamp(k | 0 || 1, 1, 4);
-      var r = 76 + k * 3;
-      s.seq('p12', [r, r + 5, r + 9, r + 12], 0.03, 0.06, 0.045);
+      var r = 67 + k * 2;   // v2.0.2: a short brass stab instead of a bell
+      s.seq('sq', [r, r + 4, r + 7, r + 12], 0.04, 0.08, 0.045);
+      s.note({ w: 'tri', n: r - 24, d: 0.16, v: 0.09 });
     },
     hit: function (s, dmg) {
       var big = dmg >= 50;
@@ -274,34 +279,44 @@
   };
   var NAMES = Object.keys(SOUNDS);
 
-  /* ---------- v1.8.0: background music ----------
-     Two short loops written for this game, 32 eighth-note steps each (4 bars).
-     lead/bass: MIDI or null (rest); drum: 'k' kick, 'h' hat, 's' snare, '.' rest. */
+  /* ---------- background music ----------
+     v1.8.0 loops, rewritten in v2.0.2: bright, rhythmic dungeon-adventure
+     tunes in major keys (Carpe.diem 님 found the old ones too puzzle-like).
+     32 eighth-note steps each (4 bars); lead/bass/arp: MIDI or null (rest);
+     drum: 'k' kick, 'h' hat, 's' snare, '.' rest. All written for this game. */
   var SONGS = {
+    /* exploring: D major march, D–Bm–G–A, galloping octave bass */
     dungeon: {
-      bpm: 104,
-      lead: [69, null, 72, 76, 74, null, 72, null, 71, null, 72, 74, 76, null, null, null,
-             69, null, 72, 76, 79, null, 77, 76, 74, null, 72, 71, 69, null, null, null],
-      bass: [45, null, 45, null, 52, null, 45, null, 43, null, 43, null, 50, null, 43, null,
-             41, null, 41, null, 48, null, 41, null, 40, null, 40, null, 47, null, 40, null],
-      drum: 'k.h.s.h.k.h.s.hhk.h.s.h.k.h.s.h.'
+      bpm: 140,
+      lead: [74, 74, 78, 81, null, 78, 81, 86,   83, null, 81, 78, 79, null, 78, 74,
+             79, 79, 83, 86, null, 83, 81, 79,   81, null, 78, 76, 78, 81, 85, null],
+      bass: [38, 38, 50, 38, 38, 50, 45, 50,     35, 35, 47, 35, 35, 47, 42, 47,
+             31, 31, 43, 31, 31, 43, 38, 43,     33, 33, 45, 33, 40, 45, 37, 45],
+      arp:  [null, 66, null, 69, null, 66, null, 69,   null, 66, null, 71, null, 66, null, 71,
+             null, 67, null, 71, null, 67, null, 74,   null, 69, null, 73, null, 76, null, 73],
+      drum: 'k.hsk.hsk.hsk.hsk.hsk.hskkhskss.'
     },
+    /* boss: a heroic charge in E minor (Em–C–D–B), driving eighths */
     boss: {
-      bpm: 138,
-      lead: [64, 64, null, 67, null, 64, 63, null, 64, 64, null, 70, null, 69, 67, null,
-             64, 64, null, 67, null, 64, 63, null, 62, null, 63, null, 64, null, null, null],
-      bass: [40, 40, 52, 40, 40, 52, 40, 52, 40, 40, 52, 40, 43, 43, 45, 46,
-             40, 40, 52, 40, 40, 52, 40, 52, 38, 38, 50, 38, 39, 39, 51, 39],
-      drum: 'k.hsk.hsk.hsk.hhk.hsk.hsk.hsksss'
+      bpm: 150,
+      lead: [76, null, 79, 76, 83, null, 81, 79,   79, null, 76, 79, 84, 83, 81, null,
+             78, null, 81, 78, 86, null, 84, 83,   83, 81, 78, 75, 78, null, 71, null],
+      bass: [40, 52, 40, 52, 40, 52, 40, 52,     36, 48, 36, 48, 36, 48, 36, 48,
+             38, 50, 38, 50, 38, 50, 38, 50,     35, 47, 35, 47, 35, 47, 39, 42],
+      arp:  [null, 67, null, 71, null, 67, null, 71,   null, 67, null, 72, null, 67, null, 72,
+             null, 66, null, 69, null, 66, null, 74,   null, 66, null, 71, null, 75, null, 71],
+      drum: 'kshskshskshskshskshskshskkssksss'
     },
-    /* v2.0.0: combo fever — faster, major, four-on-the-floor */
+    /* combo fever: G major at full tilt (G–D–Em–C), four-on-the-floor */
     fever: {
-      bpm: 156,
-      lead: [76, 79, 84, 79, 76, 79, 84, 88, 86, 84, 81, 84, 86, null, 88, null,
-             76, 79, 84, 79, 76, 79, 84, 91, 88, 86, 84, 86, 84, null, null, null],
-      bass: [48, 60, 48, 60, 48, 60, 48, 60, 45, 57, 45, 57, 43, 55, 43, 55,
-             48, 60, 48, 60, 48, 60, 48, 60, 41, 53, 43, 55, 48, 60, 48, null],
-      drum: 'khskkhskkhskkhsskhskkhskkhskkhss'
+      bpm: 160,
+      lead: [79, 83, 86, 91, 90, 86, 88, null,   86, null, 90, 86, 93, 90, 88, 86,
+             88, null, 91, 88, 95, 91, 90, 88,   84, 88, 91, 88, 86, null, 83, null],
+      bass: [43, 55, 43, 55, 43, 55, 43, 55,     38, 50, 38, 50, 38, 50, 38, 50,
+             40, 52, 40, 52, 40, 52, 40, 52,     36, 48, 36, 48, 38, 50, 42, null],
+      arp:  [null, 71, null, 74, null, 71, null, 74,   null, 66, null, 69, null, 66, null, 69,
+             null, 67, null, 71, null, 67, null, 71,   null, 64, null, 67, null, 66, null, 69],
+      drum: 'khskkhskkhskkhskkhskkhskkhsskkss'
     }
   };
   var STEPS = 32, AHEAD = 0.3, TICK_MS = 90;
@@ -327,8 +342,9 @@
     if (this.next < ctx.currentTime - 0.5) this.next = ctx.currentTime + 0.02;   // tab came back: don't play a backlog
     while (this.next < ctx.currentTime + AHEAD && n < 16) {
       var i = this.step % STEPS, at = this.next - ctx.currentTime;
-      if (song.lead[i] != null) this.s.note({ bgm: 1, w: 'p25', n: song.lead[i], d: dt * 0.9, v: 0.05, at: at });
-      if (song.bass[i] != null) this.s.note({ bgm: 1, w: 'tri', n: song.bass[i], d: dt * 0.95, v: 0.1, at: at });
+      if (song.lead[i] != null) this.s.note({ bgm: 1, w: 'p25', n: song.lead[i], d: dt * 0.85, v: 0.05, at: at });
+      if (song.bass[i] != null) this.s.note({ bgm: 1, w: 'tri', n: song.bass[i], d: dt * 0.8, v: 0.11, at: at });
+      if (song.arp && song.arp[i] != null) this.s.note({ bgm: 1, w: 'p12', n: song.arp[i], d: dt * 0.5, v: 0.022, at: at });
       var dr = song.drum[i];
       if (dr === 'k') this.s.note({ bgm: 1, w: 'tri', n: 36, d: 0.09, v: 0.14, slide: -12, at: at });
       else if (dr === 's') this.s.note({ bgm: 1, w: 'noise', f: 1800, d: 0.08, v: 0.05, lp: 3500, at: at });
@@ -351,10 +367,13 @@
     var synth = new Synth(ctx), music = new Music(synth);
     return {
       synth: synth,
-      play: function (name, arg) {
+      /* v2.0.2: at (seconds) schedules the sound on the audio clock, so a
+         delayed sound no longer needs a timer outside the touch */
+      play: function (name, arg, at) {
         var f = SOUNDS[name];
         if (!f) return false;
-        try { f(synth, arg); } catch (e) { return false; }   // a sound must never break the game
+        synth.base = Math.max(0, +at || 0);
+        try { f(synth, arg); } catch (e) { return false; } finally { synth.base = 0; }   // a sound must never break the game
         return true;
       },
       /* v1.8.0: music('dungeon' | 'boss') starts or switches the loop, music('') stops it */
@@ -366,5 +385,5 @@
     };
   }
 
-  return { VERSION: '2.0.1', NAMES: NAMES, SONGS: SONGS, MAX_VOICES: MAX_VOICES, BGM_VOICES: BGM_VOICES, create: create, hz: hz, pulseCoeffs: pulseCoeffs };
+  return { VERSION: '2.0.2', NAMES: NAMES, SONGS: SONGS, MAX_VOICES: MAX_VOICES, BGM_VOICES: BGM_VOICES, create: create, hz: hz, pulseCoeffs: pulseCoeffs };
 });

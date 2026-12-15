@@ -1,4 +1,4 @@
-# itch.io 페이지 초안 (v2.0.1)
+# itch.io 페이지 초안 (v2.0.2)
 
 업로드·공개는 대표(Carpe.diem) 몫입니다. 이 문서는 붙여 넣을 값, 찍을 화면, 공개 전에 볼 칸만 정리합니다. 계정 만들기, 약관 동의, 결제·후원 설정은 이 저장소에서 하지 않습니다.
 
@@ -6,8 +6,8 @@
 
 ```bash
 npm ci
-node tools/build-itch.mjs     # → dist/mint-dungeon-itch-v2.0.1.zip  (index.html이 루트, 애드센스 로더 없음)
-                              #   + dist/release-notes-v2.0.1.md (CHANGELOG 해당 절) · dist/SHA256SUMS
+node tools/build-itch.mjs     # → dist/mint-dungeon-itch-v2.0.2.zip  (index.html이 루트, 애드센스 로더 없음)
+                              #   + dist/release-notes-v2.0.2.md (CHANGELOG 해당 절) · dist/SHA256SUMS
 npm run release               # 테스트 + 스모크 + 위 빌드를 한 번에
 node tools/shots.mjs          # → dist/shots/*.png  (Playwright + Chromium 필요, tools/qa.mjs와 같은 조건)
 ```
@@ -132,9 +132,9 @@ itch.io 본문 편집기는 굵게·목록을 지원합니다. 아래를 붙여 
 >
 > I'd love to hear where you got stuck and which floor ended your run. Comments are open.
 
-## 7-1. v2.0.1 업데이트 글
+## 7-1. v2.0.2 업데이트 글
 
-업데이트를 올릴 때 쓸 영문 Devlog·한국어 안내는 `docs/releases/v2.0.1.md`에 있습니다. `node tools/build-itch.mjs`가 만든 `dist/release-notes-v2.0.1.md`는 CHANGELOG 절을 그대로 뽑은 것이라 내부용입니다. 같은 프로젝트에 새 ZIP을 올리고 이전 ZIP은 내리면 됩니다(올리기는 대표 몫).
+업데이트를 올릴 때 쓸 영문 Devlog·한국어 안내는 `docs/releases/v2.0.2.md`에 있습니다. `node tools/build-itch.mjs`가 만든 `dist/release-notes-v2.0.2.md`는 CHANGELOG 절을 그대로 뽑은 것이라 내부용입니다. 같은 프로젝트에 새 ZIP을 올리고 이전 ZIP은 내리면 됩니다(올리기는 대표 몫).
 
 ## 8. 공개 전 확인
 
