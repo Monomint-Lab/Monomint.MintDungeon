@@ -25,7 +25,13 @@
   /* v1.4.0: the give-up button moved into the chip row, so the board gets
      the height that row used; it never drops below 240px (the page scrolls
      a little on very short screens instead of shrinking the tiles further) */
-  --board: min(100%, 420px, max(240px, calc(100dvh - 326px)));
+  /* v2.0.2: older Android WebViews have no dvh; a custom property that uses
+     it would turn invalid there and collapse the board, so vh comes first and
+     dvh only where the browser supports it */
+  --board: min(100%, 420px, max(240px, calc(100vh - 326px)));
+}
+@supports (height: 100dvh) {
+  :root { --board: min(100%, 420px, max(240px, calc(100dvh - 326px))); }
 }
 
 html, body { min-height: 100%; }
@@ -186,7 +192,7 @@ button { font: inherit; }
 .preview .pv-len.pv-t3 { color: #ffe27a; }
 .trail .hint-line { stroke: rgba(56, 242, 199, .55); stroke-width: 6; stroke-dasharray: 2 14; animation: dash .9s linear infinite; }
 
-.floats { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.floats { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
 .float { position: absolute; left: 50%; top: 40%; transform: translate(-50%, 0); font-weight: 900; font-size: 22px; font-variant-numeric: tabular-nums; text-shadow: 0 2px 6px rgba(0, 0, 0, .7); animation: floatUp .9s ease-out forwards; white-space: nowrap; }
 .float--dmg { color: var(--c-s); }
 .float--block { color: var(--c-b); }
@@ -253,7 +259,7 @@ button, .mm-btn, .offer, .skill, .diff-opt { touch-action: manipulation; }
 /* ---------- Overlays ---------- */
 .overlay {
   position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center;
-  background: rgba(3, 5, 6, .72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  background: rgba(3, 5, 6, .84);   /* v2.0.2: no backdrop blur (Android WebView drew it late or not at all) */
   padding: 12px calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
 }
 @media (min-height: 640px) and (min-width: 600px) { .overlay { align-items: center; } }
@@ -351,14 +357,24 @@ button, .mm-btn, .offer, .skill, .diff-opt { touch-action: manipulation; }
 @keyframes nope { 0%, 100% { transform: none; } 30% { transform: translateX(-4px); } 60% { transform: translateX(3px); } }
 @keyframes hitflash { 0% { filter: brightness(2.2); } 100% { filter: none; } }
 
+/* v2.0.2: reduced motion (Android "Remove animations" turns it on) used to
+   cut every animation to 0.01 ms, so on those phones no hit, damage number or
+   vignette ever showed. Now it stops transitions and the decorative loops
+   only; the combat feedback stays, toned down, in the v2.0.2 block below. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation-delay: 0s !important; transition-duration: .01ms !important; }
+  .cell.is-hint, .trail .hint-line, .intent.is-coach, .skill.is-coach, .panel, .coach, .cell.is-drop { animation: none; }
 }
 
 /* short phones (iPhone SE, 360×640 Android): smaller enemy card and skills so
    the board keeps its size */
 @media (max-height: 700px) {
-  :root { --board: min(100%, 420px, max(240px, calc(100dvh - 294px))); }
+  :root { --board: min(100%, 420px, max(240px, calc(100vh - 294px))); }
+}
+@supports (height: 100dvh) {
+  @media (max-height: 700px) { :root { --board: min(100%, 420px, max(240px, calc(100dvh - 294px))); } }
+}
+@media (max-height: 700px) {
   .enemy { padding: 8px 10px; gap: 10px; }
   .enemy-art { width: 52px; height: 52px; }
   .trait:empty { display: none; }
@@ -499,10 +515,7 @@ button, .mm-btn, .offer, .skill, .diff-opt { touch-action: manipulation; }
 @keyframes knock2 { 0%, 100% { transform: none; } 15% { transform: translateX(-14px) scale(.9) rotate(-4deg); } 45% { transform: translateX(10px) rotate(2deg); } 75% { transform: translateX(-4px); } }
 @keyframes quake { 0%, 100% { transform: none; } 20% { transform: translate(-4px, 2px); } 40% { transform: translate(4px, -2px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, 0); } }
 @keyframes jolt { 0%, 100% { transform: none; } 30% { transform: translateY(3px); } }
-@media (prefers-reduced-motion: reduce) {
-  .enemy.is-hit2 .enemy-art, .enemy.is-hit3 .enemy-art { animation: hitflash .3s; }
-  #battleScreen.is-quake, #battleScreen.is-jolt { animation: none; }
-}
+
 
 /* ---------- v2.0.0: heroes, combo fever, enemy attacks, taking damage ----------
    Every effect animates transform/opacity only and never covers the middle of
@@ -565,7 +578,7 @@ button, .mm-btn, .offer, .skill, .diff-opt { touch-action: manipulation; }
 .shot-fx.is-big { width: 24px; height: 24px; margin: -12px 0 0 -12px; }
 .shot-fx.is-on { animation: shotFly .21s cubic-bezier(.5, 0, .9, .6) forwards; }
 
-.me-pops { position: absolute; left: 0; top: -6px; width: 120px; height: 0; pointer-events: none; }
+.me-pops { position: absolute; left: 0; top: -6px; width: 120px; height: 0; pointer-events: none; z-index: 6; }
 .me-pop { position: absolute; left: 2px; top: 0; font-weight: 900; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; animation: mePop .9s ease-out forwards; text-shadow: 0 2px 6px rgba(0, 0, 0, .75); }
 .me-pop--hurt { color: #fff; background: rgba(255, 107, 92, .92); padding: 1px 8px; border-radius: 999px; }
 .me-pop--block { color: var(--c-b); font-size: 14px; }
@@ -600,4 +613,39 @@ button, .mm-btn, .offer, .skill, .diff-opt { touch-action: manipulation; }
   .enemy.is-threat .enemy-art::before { opacity: .6; }
   .vignette.is-flash, .vignette.is-flash.is-big { animation: vigFlash .3s ease-out; }
   #battleScreen.is-low .vignette:not(.is-flash) { animation: none; opacity: .18; }
+}
+
+/* ---------- v2.0.2: combat feedback that always shows ----------
+   Android phones with "Remove animations" (prefers-reduced-motion) and some
+   WebViews showed no hit flash, damage number, vignette or shake. Each effect
+   is opacity/transform only, on its own layer, and stays on with reduced
+   motion in a smaller, shorter form: nothing flashes faster than 3 times a
+   second and no shake moves more than 3 px. */
+.float, .me-pop, .vignette, .shot-fx, .slash-fx { will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.vignette { transform: translateZ(0); }
+@keyframes softShake { 0%, 100% { transform: none; } 30% { transform: translateX(-3px); } 65% { transform: translateX(2px); } }
+@keyframes softQuake { 0%, 100% { transform: none; } 35% { transform: translate(2px, -1px); } 70% { transform: translate(-2px, 1px); } }
+@keyframes softPop { 0% { opacity: 0; transform: translate(-50%, 4px) scale(.9); } 18% { opacity: 1; transform: translate(-50%, 0) scale(1.05); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -14px); } }
+@keyframes softMePop { 0% { opacity: 0; transform: translateY(3px); } 18% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
+@keyframes softFlash { 0% { opacity: .85; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .enemy.is-hit .enemy-art { animation: softShake .28s, hitflash .34s; }
+  .enemy.is-hit2 .enemy-art { animation: softShake .3s, hitflash .4s; }
+  .enemy.is-hit3 .enemy-art { animation: softShake .34s, hitflash .46s; }
+  .enemy.is-windup .enemy-art { animation: hitflash .2s; }
+  .enemy.is-lunge .enemy-art { animation: softShake .26s; }
+  #battleScreen.is-quake { animation: softQuake .3s; }
+  #battleScreen.is-jolt { animation: softQuake .24s; }
+  .hero-ava.is-knock, .hero-ava.is-knock2 { animation: softShake .3s; }
+  .me.is-hurt .bar--me { animation: flash .4s; }
+  .float { animation: softPop 1s ease-out forwards; }
+  .me-pop { animation: softMePop 1s ease-out forwards; }
+  .slash-fx.is-on { animation: slashFade .36s ease-out; }
+  .slash-fx.is-on path { animation: slashDraw .16s ease-out forwards; }
+  .shot-fx.is-on { animation: shotFly .24s linear forwards; }
+  .vignette.is-flash { animation: softFlash .45s ease-out; }
+  .vignette.is-flash.is-big { animation: softFlash .6s ease-out; }
+  .cell.is-pop { animation: pop .22s ease-out both; }
+  .combo-chip.is-on { box-shadow: 0 0 0 1px rgba(255, 215, 106, .45); }
+  .combo-chip.is-fever { box-shadow: 0 0 10px rgba(255, 196, 80, .7); }
 }

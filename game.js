@@ -1,4 +1,4 @@
-/* 민트 던전 — UI, input, sound, save. v2.0.1
+/* 민트 던전 — UI, input, sound, save. v2.0.2
    Rules live in core.js (window.MDCore); this file only shows them.
    Storage: localStorage only (monomint.dungeon.v1). No server, no login. */
 (function () {
@@ -18,7 +18,11 @@
     try { if (typeof window.gtag === 'function') window.gtag('event', name, params || {}); } catch (e) { /* ignore */ }
   }
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function wait(ms) { return new Promise(function (r) { setTimeout(r, reduceMotion ? 0 : ms); }); }
+  /* v2.0.2: reduced motion (Android "Remove animations") shortens the combat
+     beats instead of skipping them, so hits, numbers and the enemy's attack
+     still show; see the v2.0.2 block in style.css */
+  function beat(ms) { return reduceMotion ? Math.round(ms * 0.7) : ms; }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, beat(ms)); }); }
 
   /* ---------- save ----------
      v2 (Phase 2) keeps the same key and adds: drun (today's daily run), bank
@@ -122,12 +126,38 @@
   /* v1.5.0: the chiptune engine in sfx.js (window.MDSfx) makes every sound.
      A sound can never stop the game: a missing engine or a blocked audio
      context just means silence. */
-  var chip = null;
+  var chip = null, held = [];
+  /* v2.0.2: a sound asked for while the context is still waking (the first
+     touch on Android/iOS) waits for resume() and then plays, instead of being
+     sent into a suspended context and lost. Delays run on the audio clock, not
+     on a timer outside the touch. At most a few sounds wait, so a long wait
+     never ends in a pile-up. */
   function snd(name, arg, delay) {
-    if (delay) { setTimeout(function () { snd(name, arg); }, reduceMotion ? 0 : delay); return; }
     var a = audio();
     if (!a || !window.MDSfx) return;
-    try { if (!chip) chip = window.MDSfx.create(a); chip.play(name, arg); } catch (e) { /* silence */ }
+    var at = delay ? beat(delay) / 1000 : 0;
+    if (a.state !== 'running') {
+      var now = Date.now();
+      held = held.filter(function (h) { return now - h[3] <= 1500; });
+      if (held.length < 4) held.push([name, arg, at, now]);
+      if (a.resume) {
+        try {
+          var p = a.resume();
+          if (p && p.then) p.then(flushHeld, function () { held = []; });
+        } catch (e) { held = []; }
+      }
+      return;
+    }
+    try { if (!chip) chip = window.MDSfx.create(a); chip.play(name, arg, at); } catch (e) { /* silence */ }
+  }
+  function flushHeld() {
+    if (!actx || actx.state !== 'running') return;   // still asleep: the unlock tries again
+    var list = held, now = Date.now(); held = [];
+    list.forEach(function (h) {
+      if (now - h[3] > 1500) return;   // too late to still belong to the touch
+      var at = Math.max(0, h[2] - (now - h[3]) / 1000);
+      try { if (!chip) chip = window.MDSfx.create(actx); chip.play(h[0], h[1], at); } catch (e) { /* silence */ }
+    });
   }
   var sfx = {
     link: function (n) { buzz(6); snd('link', n); },
@@ -150,10 +180,12 @@
      pointerdown) as the gesture that may start audio, so listen to all of
      them and stay armed until the context really runs. Coming back to the
      tab with a suspended context arms it again. */
-  var unlocked = false, UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+  /* v2.0.2: touchstart too (iOS takes it as the gesture; Android Chrome waits
+     for touchend/click, which stay armed) */
+  var unlocked = false, UNLOCK_EVENTS = ['touchstart', 'pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
   function armUnlock() {
     unlocked = false;
-    UNLOCK_EVENTS.forEach(function (e) { document.addEventListener(e, unlockAudio, true); });
+    UNLOCK_EVENTS.forEach(function (e) { document.addEventListener(e, unlockAudio, { capture: true, passive: true }); });
   }
   function unlockAudio() {
     if (unlocked || !save.sound) return;
@@ -167,6 +199,7 @@
       if (unlocked || a.state !== 'running') return;
       unlocked = true;
       UNLOCK_EVENTS.forEach(function (e) { document.removeEventListener(e, unlockAudio, true); });
+      flushHeld();
       music();
     }
     if (a.state === 'running') done();
@@ -687,7 +720,6 @@
   function clearPath() { path = []; tapMode = false; dragging = false; if (el.board && run) { paintPath(); renderPreview(); } }
 
   function float(text, kind, offset, tier) {
-    if (reduceMotion) return;
     var d = document.createElement('div');
     d.className = 'float float--' + kind + (tier >= 3 ? ' is-crush' : tier === 2 ? ' is-heavy' : '');
     d.style.top = (34 + (offset || 0) * 11) + '%';
@@ -750,7 +782,7 @@
     } else if (log.combo > 0) snd('combo', log.combo, 180 + stagger);
 
     /* v1.8.0: a short hit-stop after a heavy blow, so it lands before the board moves */
-    wait(230 + stagger + (reduceMotion ? 0 : tier >= 3 ? 110 : tier === 2 ? 60 : 0)).then(function () {
+    wait(230 + stagger + (tier >= 3 ? 110 : tier === 2 ? 60 : 0)).then(function () {
       renderBoard(before);
       renderBattleNumbers();
       if (log.chains && !log.feverStart) toast(t('preview.chain', { n: log.chains + 1 }));
@@ -783,8 +815,8 @@
 
   /* ---------- v1.8.0: hit feel ----------
      Light, heavy and crushing hits: bigger numbers, a harder knock-back, a
-     screen shake on a crushing blow and a matching vibration. Reduced motion
-     keeps the numbers out and the screen still; vibration follows the sound button. */
+     screen shake on a crushing blow and a matching vibration. v2.0.2: reduced
+     motion keeps all of it, smaller (style.css); vibration follows the sound button. */
   function restart(node, cls) { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
   function hitFx(tier) {
     if (!tier) return;
@@ -792,22 +824,21 @@
     void el.enemy.offsetWidth;
     el.enemy.classList.add(tier >= 3 ? 'is-hit3' : tier === 2 ? 'is-hit2' : 'is-hit');
     buzz(tier >= 3 ? [22, 30, 45] : tier === 2 ? 22 : 10);
-    if (tier >= 3 && !reduceMotion) restart(el.battleScreen, 'is-quake');
+    if (tier >= 3) restart(el.battleScreen, 'is-quake');   // v2.0.2: a 2 px shake with reduced motion
   }
   function hurtFx(n) {
     restart(el.me, 'is-hurt');
     var big = run && n >= run.maxHp * 0.2;
     buzz(big ? [35, 25, 35] : 18);
     /* v2.0.0: red vignette at the edges (the board centre stays clear) and a
-       knock-back on the hero; reduced motion keeps only a softer flash */
+       knock-back on the hero; reduced motion keeps a softer flash and a 3 px shake */
     el.vignette.classList.toggle('is-big', !!big);
     restart(el.vignette, 'is-flash');
-    if (!reduceMotion) restart(el.heroAva, big ? 'is-knock2' : 'is-knock');
-    if (big && !reduceMotion) restart(el.battleScreen, 'is-jolt');
+    restart(el.heroAva, big ? 'is-knock2' : 'is-knock');
+    if (big) restart(el.battleScreen, 'is-jolt');
   }
   /* v2.0.0: a number next to the hero, so damage taken reads where it lands */
   function mePop(text, kind) {
-    if (reduceMotion) return;
     var d = document.createElement('div');
     d.className = 'me-pop me-pop--' + kind;
     d.textContent = text;
@@ -820,7 +851,6 @@
   var shotTimer = 0, lungeTimer = 0;
   function attackFx(ev) {
     var style = attackStyle(run.enemy ? run.enemy.id : ''), big = ev.kind !== 'hit' && ev.kind !== 'fizzle';
-    if (reduceMotion) return wait(0);
     el.enemy.classList.remove('is-windup', 'is-lunge'); void el.enemy.offsetWidth;
     el.enemy.classList.add('is-windup');
     snd('windup', big ? 1 : 0);
@@ -1933,6 +1963,8 @@
   window.__md = { get run() { return run; }, get save() { return save; }, checkAch: checkAch, attackStyle: attackStyle, goals: function () { return C.nextGoals({ bank: save.bank, meta: save.meta, tree: save.tree, stats: save.stats, ach: save.ach }); },
     get song() { return chip && chip.song || ''; },
     get audioUnlocked() { return unlocked; },   // v2.0.1 QA
+    get heldSounds() { return held.length; },   // v2.0.2 QA
+    snd: function (n, a, d) { snd(n, a, d); },
     get surges() { return surges; },
     /* v1.8.1 QA: draw a stroke tile by tile without a finger */
     draw: function (p) { path = []; for (var k = 0; k < p.length; k++) { path.push(p[k]); paintPath(); } renderPreview(); },
