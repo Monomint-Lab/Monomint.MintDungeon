@@ -27,7 +27,7 @@ const VERSION = require(path.join(ROOT, 'core.js')).VERSION;
 const OUT_DIR = path.resolve(ROOT, process.argv[2] || 'dist');
 
 const FILES = [
-  'index.html', 'guide.html', 'style.css', 'i18n.js', 'core.js', 'sfx.js', 'game.js', 'LICENSE',
+  'index.html', 'guide.html', 'style.css', 'i18n.js', 'core.js', 'portal.js', 'sfx.js', 'game.js', 'LICENSE',
   'assets/brand.css', 'assets/i18n.js', 'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png'
 ];
 

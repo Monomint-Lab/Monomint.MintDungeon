@@ -1,4 +1,4 @@
-/* 민트 던전 — UI, input, sound, save. v2.0.2
+/* 민트 던전 — UI, input, sound, save. v2.1.0
    Rules live in core.js (window.MDCore); this file only shows them.
    Storage: localStorage only (monomint.dungeon.v1). No server, no login. */
 (function () {
@@ -8,6 +8,8 @@
   var I = window.MonoMintI18n;
   var STORE = 'monomint.dungeon.v1';
   var URL_HOME = 'https://monomint-lab.github.io/Monomint.MintDungeon/';
+  /* v2.1.0: which web-game portal we run on (portal.js). 'web' is our own site. */
+  var P = window.MDPortal || { id: 'web', onPortal: false, pageUrl: null };
   /* Ad slots exist in the markup but stay empty until AdSense approval.
      Never during battle, never rewarded. See docs/GDD.md §9. */
   var ADS_ENABLED = false;
@@ -1261,7 +1263,17 @@
     } else { fallbackCopy(text); done(); }
   }
   /* v1.7.0: the result line carries the run's seed code and a link that opens it */
-  function shareUrl() { var code = C.runCode(run); return code ? URL_HOME + '?code=' + code : URL_HOME; }
+  /* v2.1.0: on a portal the link is the portal's game page (a ?code= would not
+     reach the game frame there, so the code stays in its own line instead) */
+  function shareUrl() {
+    if (P.onPortal) return P.pageUrl || URL_HOME;
+    var code = C.runCode(run); return code ? URL_HOME + '?code=' + code : URL_HOME;
+  }
+  function cardHost() {
+    if (!(P.onPortal && P.pageUrl)) return URL_HOME.replace(/^https:\/\//, '').replace(/\/$/, '');
+    var h = P.pageUrl.replace(/^https?:\/\//, '').replace(/[?#].*$/, '').replace(/\/$/, '');
+    return h.length > 44 ? h.slice(0, 43) + '…' : h;   // a long portal path must not reach the code line
+  }
   function shareText() {
     var r = run.result, url = shareUrl(), code = C.runCode(run);
     var text = run.mode === 'daily'
@@ -1281,7 +1293,7 @@
     if (run.hero) bits.unshift(t('hero.' + run.hero));   // v2.0.0
     if (daily && run.rule) bits.unshift(t('rule.' + run.rule));
     if (daily && !run.practice && r.won && streakNow() > 1) bits.push(t('daily.streak', { n: streakNow() }));
-    var host = URL_HOME.replace(/^https:\/\//, '').replace(/\/$/, '');
+    var host = cardHost();
     var tiles = '';
     ['s', 'b', 'h', 'm', 'c'].forEach(function (k, i) {
       tiles += '<rect x="' + (436 + i * 30) + '" y="40" width="24" height="24" rx="6" class="k-' + k + '"/>';
@@ -1614,6 +1626,17 @@
 
   /* ---------- boot ---------- */
 
+  /* v2.1.0: portals ask for no links out to other game sites, so on a portal
+     the MonoMint hub links go away (the brand stays as a plain label). The
+     guide, privacy and terms links stay. */
+  function portalLinks() {
+    document.body.setAttribute('data-portal', P.id);
+    if (!P.onPortal) return;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-offsite]'), function (e) { e.hidden = true; });
+    var brand = document.querySelector('.hud-brand');
+    if (brand) { brand.removeAttribute('href'); brand.removeAttribute('data-i18n-aria-label'); brand.removeAttribute('aria-label'); }
+  }
+
   function boot() {
     grab();
     load();
@@ -1623,6 +1646,7 @@
     paintHand();
     var pill = document.querySelector('.hud-pill');
     if (pill) pill.textContent = 'v' + C.VERSION;
+    portalLinks();
 
     el.playBtn.addEventListener('click', function () { audio(); startRun(false); });
     el.newRunBtn.addEventListener('click', function () {
@@ -1960,7 +1984,7 @@
   }
 
   /* test hook for tools/qa.mjs and tools/smoke-dom.mjs */
-  window.__md = { get run() { return run; }, get save() { return save; }, checkAch: checkAch, attackStyle: attackStyle, goals: function () { return C.nextGoals({ bank: save.bank, meta: save.meta, tree: save.tree, stats: save.stats, ach: save.ach }); },
+  window.__md = { portal: P, get run() { return run; }, get save() { return save; }, checkAch: checkAch, attackStyle: attackStyle, goals: function () { return C.nextGoals({ bank: save.bank, meta: save.meta, tree: save.tree, stats: save.stats, ach: save.ach }); },
     get song() { return chip && chip.song || ''; },
     get audioUnlocked() { return unlocked; },   // v2.0.1 QA
     get heldSounds() { return held.length; },   // v2.0.2 QA

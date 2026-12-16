@@ -1,4 +1,4 @@
-/* Mint Dungeon — KO/EN dictionary (v2.0.2). Loaded BEFORE assets/i18n.js. */
+/* Mint Dungeon — KO/EN dictionary (v2.1.0). Loaded BEFORE assets/i18n.js. */
 window.MM_I18N = {
   ko: {
     'doc.title': '민트 던전 — 한 붓 퍼즐 던전 RPG · MonoMint',

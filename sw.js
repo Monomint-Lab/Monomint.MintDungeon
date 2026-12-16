@@ -1,23 +1,24 @@
-/* Mint Dungeon — offline cache (v2.0.2).
+/* Mint Dungeon — offline cache (v2.1.0).
    The game needs no server; this only lets an installed or bookmarked copy
    open without a connection. Network first, cache as fallback, so a new
    deploy is picked up on the next online visit. Same-origin GET only:
    GA4 and AdSense requests are never cached or touched. */
 'use strict';
-var CACHE = 'mint-dungeon-v2.0.2';
+var CACHE = 'mint-dungeon-v2.1.0';
 var SHELL = [
   './',
   'index.html',
   'guide.html',
-  'style.css?v=2.0.2',
-  'assets/brand.css?v=2.0.2',
-  'i18n.js?v=2.0.2',
-  'assets/i18n.js?v=2.0.2',
-  'core.js?v=2.0.2',
-  'sfx.js?v=2.0.2',
-  'game.js?v=2.0.2',
-  'assets/icon.svg?v=2.0.2',
-  'assets/icon-192.png?v=2.0.2',
+  'style.css?v=2.1.0',
+  'assets/brand.css?v=2.1.0',
+  'i18n.js?v=2.1.0',
+  'assets/i18n.js?v=2.1.0',
+  'core.js?v=2.1.0',
+  'portal.js?v=2.1.0',
+  'sfx.js?v=2.1.0',
+  'game.js?v=2.1.0',
+  'assets/icon.svg?v=2.1.0',
+  'assets/icon-192.png?v=2.1.0',
   'manifest.webmanifest'
 ];
 
