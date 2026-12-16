@@ -57,6 +57,7 @@ itch.io 본문 편집기는 굵게·목록을 지원합니다. 아래를 붙여 
 >
 > **How to play**
 >
+> - Pick a hero before your run: Mint Knight, Shadow Rogue or Grove Sage.
 > - Link 3 or more matching tiles up, down, left or right in one swipe, then lift your finger to fire.
 > - A longer run hits harder, and one stroke can chain runs of different tiles for a bonus.
 > - The red number above the enemy is its next hit. Shields you link this turn block it.
@@ -67,6 +68,9 @@ itch.io 본문 편집기는 굵게·목록을 지원합니다. 아래를 붙여 
 >
 > **Features**
 >
+> - Three heroes: the Mint Knight (more HP, stronger shields and Barrier), the Shadow Rogue (every second sword stroke is a critical hit) and the Grove Sage (stronger heals and extra mana each floor)
+> - Combo fever: three strong turns in a row (a run of 5+ tiles or a chain) make your sword hits ×1.5 for 2 turns
+> - Enemies wind up and strike back at your hero, and big incoming hits are flagged before they land
 > - 20 floors and 17 enemies with their own tricks (poison, burn, tile locks, thorns, life drain, regeneration), including 7 boss fights: three of them (egg-laying, a breakable lightning bolt, twin wardens) can take a boss floor in any run
 > - 20 achievements to chase, a record only, with no rewards to grind
 > - Chiptune music and sound effects made live in your browser, with no audio files
@@ -91,14 +95,14 @@ itch.io 본문 편집기는 굵게·목록을 지원합니다. 아래를 붙여 
 >
 > **Credits**
 >
-> Made by MonoMint. Graphics are drawn with CSS and inline SVG and the sound is synthesized in the browser, so the whole game is about 100 KB.
+> Made by MonoMint. Graphics are drawn with CSS and inline SVG and the sound is synthesized in the browser, so the whole game is about a 150 KB download.
 > Full guide (Korean): https://monomint-lab.github.io/Monomint.MintDungeon/guide.html
 
 「Your data」의 GA4 문장은 패키지에 GA4가 남아 있어서 넣었습니다(8절 마지막 칸). 패키지에서 GA4를 빼기로 하면 이 문장도 지웁니다.
 
 ## 5. 본문 (한국어, 필요할 때)
 
-> **민트 던전**은 엄지 하나로 하는 턴제 퍼즐 던전입니다. 6×6 판에서 같은 심볼 3칸 이상을 한 붓으로 이어 검으로 치고, 방패로 막고, 물약으로 회복합니다. 적이 다음 공격을 먼저 보여 주니 칠지 막을지 매 턴 고르세요. 첫 판은 30초 안내로 시작합니다. 스테이지 20, 적 17종(보스 7), 업적 20개, 칩튠 효과음, 난이도 3단, 오늘의 던전, 영구 강화, 유물 12종, 도감. 가입·결제 없음, 기록은 이 브라우저에만 저장됩니다.
+> **민트 던전**은 엄지 하나로 하는 턴제 퍼즐 던전입니다. 6×6 판에서 같은 심볼 3칸 이상을 한 붓으로 이어 검으로 치고, 방패로 막고, 물약으로 회복합니다. 적이 다음 공격을 먼저 보여 주니 칠지 막을지 매 턴 고르세요. 첫 판은 30초 안내로 시작합니다. 캐릭터 3종(민트 기사·그림자 도적·숲 현자), 긴 붓이나 연쇄가 3턴 이어지면 콤보 피버, 스테이지 20, 적 17종(보스 7), 업적 20개, 칩튠 효과음, 난이도 3단, 오늘의 던전, 영구 강화, 유물 12종, 도감. 가입·결제 없음, 기록은 이 브라우저에만 저장됩니다.
 
 ## 6. 이미지와 스크린샷
 
@@ -128,7 +132,7 @@ itch.io 본문 편집기는 굵게·목록을 지원합니다. 아래를 붙여 
 >
 > Mint Dungeon is a small turn-based puzzle dungeon built for one thumb: draw one stroke through matching tiles, read the enemy's next hit, and decide whether to strike or guard.
 >
-> It runs in the browser, takes about 100 KB, needs no account and keeps your progress on your device. This release has 20 floors, 17 enemies with 7 boss fights, 20 achievements, three difficulties, a daily dungeon and a short guide for your first run.
+> It runs in the browser, is about a 150 KB download, needs no account and keeps your progress on your device. This release has three heroes, combo fever, 20 floors, 17 enemies with 7 boss fights, 20 achievements, three difficulties, a daily dungeon and a short guide for your first run.
 >
 > I'd love to hear where you got stuck and which floor ended your run. Comments are open.
 
