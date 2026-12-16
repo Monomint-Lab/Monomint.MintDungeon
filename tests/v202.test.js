@@ -84,7 +84,7 @@ test('play(name, arg, at) schedules on the audio clock and resets after', () => 
 });
 
 test('v2.0.2 music: bright major-key loops with an arpeggio line', () => {
-  assert.equal(S.VERSION, '2.0.2');
+  assert.ok(S.VERSION >= '2.0.2', S.VERSION);   // later versions keep these loops
   for (const [name, song] of Object.entries(S.SONGS)) {
     assert.ok(song.bpm >= 136, name + ' is upbeat: ' + song.bpm);
     assert.equal(song.arp.length, 32, name);

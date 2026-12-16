@@ -799,6 +799,32 @@ for (const lang of ['ko', 'en']) {
   if (JSON.parse(w.localStorage.getItem('monomint.dungeon.v1')).hand !== 'left') fail('hand should persist');
   errors.forEach(e => fail('script error: ' + e));
 }
+/* v2.1.0: on a portal (?portal=itch, page = an itch.io referrer) the hub links
+   go away and the share card points to the portal page; on our site nothing changes */
+for (const [query, portal] of [['&portal=itch', true], ['', false]]) {
+  console.log('index.html en portal=' + portal);
+  const { w, d, errors } = await open('index.html', 'en', { v: 3, tut: true }, query, w => {
+    if (portal) Object.defineProperty(w.document, 'referrer', { configurable: true, get: () => 'https://someone.itch.io/mint-dungeon' });
+  });
+  const $ = id => d.getElementById(id);
+  if (w.__md.portal.id !== (portal ? 'itch' : 'web')) fail('portal id: ' + w.__md.portal.id);
+  const off = [...d.querySelectorAll('[data-offsite]')];
+  if (off.length !== 2) fail('two offsite bits expected: ' + off.length);
+  if (off.some(e => e.hidden !== portal)) fail('hub links hidden should be ' + portal);
+  const brand = d.querySelector('.hud-brand');
+  if (brand.hasAttribute('href') === portal) fail('brand link should ' + (portal ? 'not ' : '') + 'be a link');
+  if (d.body.getAttribute('data-portal') !== (portal ? 'itch' : 'web')) fail('body data-portal');
+  if (!d.querySelector('a[href="guide.html"]') || d.querySelector('a[href="guide.html"]').hidden) fail('guide link should stay');
+  $('playBtn').click(); await settle(w, 20);
+  $('giveUpBtn').click(); $('giveUpBtn').click(); await settle(w, 40);
+  if ($('resultSheet').hidden) fail('result sheet should open');
+  const card = $('shareCard').innerHTML;
+  const want = portal ? 'someone.itch.io/mint-dungeon' : 'monomint-lab.github.io/Monomint.MintDungeon';
+  if (!card.includes(want)) fail('card host should be ' + want);
+  if (!/Code [A-Z0-9]{4}-[A-Z0-9]{4}/.test(card)) fail('card keeps the seed code line');
+  if (/[\uac00-\ud7a3]/.test(card)) fail('English card has Korean text');
+  errors.forEach(e => fail('script error: ' + e));
+}
 for (const lang of ['ko', 'en']) {
   console.log('guide.html ' + lang);
   const { d, errors } = await open('guide.html', lang);
