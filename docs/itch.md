@@ -76,7 +76,7 @@ itch.io 본문 편집기는 굵게·목록을 지원합니다. 아래를 붙여 
 > - Chiptune music and sound effects made live in your browser, with no audio files
 > - Three difficulties, from a gentler mint to a strong mint with 1.5× score
 > - A daily dungeon: the same five floors and the same daily rule for everyone on the same date, three tries a day, and a streak for clearing it day after day
-> - A result card with a seed code: share it, and friends can play the same dungeon
+> - A result card with a seed code: share it from here, and friends type the code into **Seed code** on the start screen to play the same dungeon
 > - A monster and relic codex, and a 30-second tutorial you can replay any time
 > - Hits that land harder the bigger they are, drag off the board to cancel, and a left-hand layout
 > - Permanent upgrades and a skill tree from your vault, 12 relics and a monster codex
@@ -96,13 +96,17 @@ itch.io 본문 편집기는 굵게·목록을 지원합니다. 아래를 붙여 
 > **Credits**
 >
 > Made by MonoMint. Graphics are drawn with CSS and inline SVG and the sound is synthesized in the browser, so the whole game is about a 150 KB download.
-> Full guide (Korean): https://monomint-lab.github.io/Monomint.MintDungeon/guide.html
+> A full guide (Korean) is inside the game: open **Guide & tips** on the start screen.
 
 「Your data」의 GA4 문장은 패키지에 GA4가 남아 있어서 넣었습니다(8절 마지막 칸). 패키지에서 GA4를 빼기로 하면 이 문장도 지웁니다.
 
+가이드는 바깥 주소 대신 「게임 안 Guide & tips 링크」로 안내합니다. `guide.html`은 ZIP에 들어 있어 itch.io 안에서 바로 열리고, `monomint-lab.github.io/Monomint.MintDungeon/` 주소는 저장소가 비공개·Pages 꺼짐이라 지금은 404입니다.
+
+공유 안내: v2.1.0부터 itch.io에서는 결과 카드·공유 글의 주소가 이 itch.io 게임 페이지이고, 포털 게임 프레임에는 `?code=`가 넘어가지 않아 시드 코드는 따로 한 줄로 남습니다. 그래서 본문에 「Seed code 창에 입력」이라고 적었습니다.
+
 ## 5. 본문 (한국어, 필요할 때)
 
-> **민트 던전**은 엄지 하나로 하는 턴제 퍼즐 던전입니다. 6×6 판에서 같은 심볼 3칸 이상을 한 붓으로 이어 검으로 치고, 방패로 막고, 물약으로 회복합니다. 적이 다음 공격을 먼저 보여 주니 칠지 막을지 매 턴 고르세요. 첫 판은 30초 안내로 시작합니다. 캐릭터 3종(민트 기사·그림자 도적·숲 현자), 긴 붓이나 연쇄가 3턴 이어지면 콤보 피버, 스테이지 20, 적 17종(보스 7), 업적 20개, 칩튠 효과음, 난이도 3단, 오늘의 던전, 영구 강화, 유물 12종, 도감. 가입·결제 없음, 기록은 이 브라우저에만 저장됩니다.
+> **민트 던전**은 엄지 하나로 하는 턴제 퍼즐 던전입니다. 6×6 판에서 같은 심볼 3칸 이상을 한 붓으로 이어 검으로 치고, 방패로 막고, 물약으로 회복합니다. 적이 다음 공격을 먼저 보여 주니 칠지 막을지 매 턴 고르세요. 첫 판은 30초 안내로 시작합니다. 캐릭터 3종(민트 기사·그림자 도적·숲 현자), 긴 붓이나 연쇄가 3턴 이어지면 콤보 피버, 스테이지 20, 적 17종(보스 7), 업적 20개, 칩튠 효과음, 난이도 3단, 오늘의 던전, 영구 강화, 유물 12종, 도감. 결과 카드의 시드 코드를 친구가 시작 화면 「시드 코드」 창에 넣으면 같은 던전을 할 수 있습니다. 가입·결제 없음, 기록은 이 브라우저에만 저장됩니다.
 
 ## 6. 이미지와 스크린샷
 
@@ -143,8 +147,10 @@ itch.io 본문 편집기는 굵게·목록을 지원합니다. 아래를 붙여 
 ## 8. 공개 전 확인
 
 - [ ] ZIP 업로드 뒤 itch.io 미리보기에서 시작 → 첫 판 안내 → 전투 → 결과까지 한 판
+- [ ] (v2.1.0) itch.io 화면에 MonoMint 허브로 나가는 링크(머리 로고 링크·아래 「← MonoMint」)가 안 보이는지, 가이드는 게임 안에서 열리는지
+- [ ] (v2.1.0) 결과 공유 글·카드 아래 주소가 itch.io 게임 페이지이고, 시드 코드가 따로 한 줄로 남는지
 - [ ] 휴대폰 Fullscreen에서 드래그가 화면 스크롤과 섞이지 않는지, 빠르게 그어도 칸이 빠지지 않는지
 - [ ] 안드로이드에서 이을 때 짧은 진동이 오는지, 소리 버튼을 끄면 진동도 꺼지는지(iPhone 브라우저는 진동을 지원하지 않음)
 - [ ] 저장이 itch.io 도메인에 따로 남는 점은 본문 「Your data」에 넣어 둠 — 문구 확인
-- [ ] GA4는 패키지에도 남아 있음 — itch.io 방문도 같은 속성에 잡힘. 분리하려면 GA4에서 호스트 이름 필터, 패키지에서 빼려면 build-itch에서 GA4도 제거(요청하면 소피3이 처리)
+- [ ] GA4는 패키지에도 남아 있음 — itch.io 방문도 같은 속성에 잡힘. 분리하려면 GA4에서 호스트 이름 필터, 패키지에서 빼려면 build-itch에서 GA4도 제거(요청하면 소피가 처리)
 - [ ] AI generation disclosure 칸
